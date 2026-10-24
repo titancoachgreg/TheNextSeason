@@ -94,7 +94,11 @@ router.get("/catches", async (req, res): Promise<void> => {
     .innerJoin(fishingUsersTable, eq(fishingUsersTable.id, fishingCatchesTable.anglerUserId))
     .leftJoin(fishingSavedLocationsTable, eq(fishingSavedLocationsTable.id, fishingCatchesTable.savedLocationId))
     .where(where)
-    .orderBy(desc(fishingCatchesTable.caughtAt))
+    .orderBy(
+      desc(fishingCatchesTable.caughtAt),
+      desc(fishingCatchesTable.createdAt),
+      desc(fishingCatchesTable.id),
+    )
     .limit(params.data.limit ?? 100)
     .offset(params.data.offset ?? 0);
 

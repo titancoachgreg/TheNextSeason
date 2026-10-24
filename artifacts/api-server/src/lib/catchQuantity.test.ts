@@ -160,6 +160,17 @@ test("batch fish counts save once and count correctly through history and stats"
   assert.equal(limitedHistory.catches.length, 200);
   assert.equal(limitedHistory.total, 207);
   assert.equal(limitedHistory.totalFish, allFish);
+  const olderHistory = await (await request("/catches?limit=200&offset=200")).json() as {
+    catches: Array<{ id: string }>;
+    total: number;
+  };
+  assert.equal(olderHistory.total, limitedHistory.total);
+  assert.equal(olderHistory.catches.length, 7);
+  assert.equal(
+    new Set([...limitedHistory.catches, ...olderHistory.catches].map(catchRecord => catchRecord.id)).size,
+    207,
+    "catch pages should not overlap when multiple logs share a catch time",
+  );
 
   const bassHistory = await (await request(`/catches?speciesId=${speciesId}&limit=200`)).json() as {
     total: number;
