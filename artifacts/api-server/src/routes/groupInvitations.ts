@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import {
@@ -10,6 +10,7 @@ import {
   SendGroupInvitationBody, ResendGroupInvitationParams, RevokeGroupInvitationParams,
   AcceptGroupInvitationBody, ListGroupInvitationsResponse, SendGroupInvitationResponse,
   ResendGroupInvitationResponse, AcceptGroupInvitationResponse,
+  AcceptMyGroupInvitationParams, ListMyGroupInvitationsResponse,
 } from "@workspace/api-zod";
 import { ensureFishingUser, findUserGroup, getSignedInUserId } from "../lib/fishingContext";
 import { invitationState, INVITATION_COOLDOWN_MS, INVITATION_LIFETIME_MS } from "../lib/invitationState";
@@ -20,6 +21,58 @@ import { clerkClient } from "@clerk/express";
 
 const router: IRouter = Router();
 const connectors = new ReplitConnectors();
+
+// Account-level invitations are scoped to the signed-in user's verified email, not the active group.
+router.get("/me/invitations", async (req, res): Promise<void> => {
+  const user = await ensureFishingUser(req);
+  const userId = getSignedInUserId(req);
+  if (!user || !userId) { res.status(401).json({ error: "Sign in to view your invitations" }); return; }
+  const verifiedEmails = await getVerifiedInvitationEmails(userId);
+  if (verifiedEmails.size === 0) { res.json(ListMyGroupInvitationsResponse.parse([])); return; }
+
+  const [groupMembers, rows] = await Promise.all([
+    db.select({ groupId: members.groupId }).from(members).where(eq(members.userId, userId)),
+    db.select({
+      id: invitations.id, groupId: invitations.groupId, groupName: groups.name,
+      role: invitations.role, expiresAt: invitations.expiresAt,
+      acceptedAt: invitations.acceptedAt, revokedAt: invitations.revokedAt,
+    }).from(invitations).innerJoin(groups, eq(groups.id, invitations.groupId))
+      .where(and(inArray(invitations.email, [...verifiedEmails]), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)))
+      .orderBy(desc(invitations.createdAt)),
+  ]);
+  const existingGroups = new Set(groupMembers.map(item => item.groupId));
+  const now = new Date();
+  const pending = rows
+    .filter(row => !existingGroups.has(row.groupId) && invitationState(row, now) === "sent")
+    .map(({ acceptedAt: _acceptedAt, revokedAt: _revokedAt, ...invitation }) => ({
+      ...invitation, expiresAt: invitation.expiresAt.toISOString(),
+    }));
+  res.json(ListMyGroupInvitationsResponse.parse(pending));
+});
+
+router.post("/me/invitations/:invitationId/accept", async (req, res): Promise<void> => {
+  const user = await ensureFishingUser(req);
+  const userId = getSignedInUserId(req);
+  if (!user || !userId) { res.status(401).json({ error: "Sign in to accept this invitation" }); return; }
+  const params = AcceptMyGroupInvitationParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Invalid invitation" }); return; }
+  const verifiedEmails = await getVerifiedInvitationEmails(userId);
+  const outcome = await db.transaction(async tx => {
+    const [invitation] = await tx.select().from(invitations)
+      .where(eq(invitations.id, params.data.invitationId)).for("update");
+    if (!invitation) return { status: 404, data: { error: "Invitation not found" } };
+    if (!verifiedEmails.has(invitation.email)) {
+      return { status: 403, data: { error: "Verify the email address that received this invitation in your account's email settings, then try again." } };
+    }
+    if (invitationState(invitation) !== "sent") {
+      return { status: 410, data: { error: "This invitation has expired, was revoked, or was already used" } };
+    }
+    await tx.insert(members).values({ groupId: invitation.groupId, userId, role: invitation.role }).onConflictDoNothing();
+    await tx.update(invitations).set({ acceptedAt: new Date() }).where(eq(invitations.id, invitation.id));
+    return { status: 200, data: AcceptGroupInvitationResponse.parse({ groupId: invitation.groupId }) };
+  });
+  res.status(outcome.status).json(outcome.data);
+});
 
 // Every endpoint here is also behind workspace's requireAuth middleware.
 router.use("/groups/current/invitations", async (req, res, next) => {
@@ -170,10 +223,7 @@ router.post("/groups/invitations/accept", async (req, res): Promise<void> => {
   if (!user || !userId) { res.status(401).json({ error: "Sign in to accept this invitation" }); return; }
   // Membership authorization must use current verified identity-provider data,
   // never ensureFishingUser's display/profile claim or stored-email fallbacks.
-  const identity = await clerkClient.users.getUser(userId);
-  const verifiedEmails = new Set(identity.emailAddresses
-    .filter(address => address.verification?.status === "verified")
-    .map(address => address.emailAddress.trim().toLowerCase()));
+  const verifiedEmails = await getVerifiedInvitationEmails(userId);
   const body = AcceptGroupInvitationBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Invitation link is invalid" }); return; }
   const tokenHash = createHash("sha256").update(body.data.token).digest("hex");
@@ -191,5 +241,12 @@ router.post("/groups/invitations/accept", async (req, res): Promise<void> => {
   });
   res.status(outcome.status).json(outcome.data);
 });
+
+async function getVerifiedInvitationEmails(userId: string): Promise<Set<string>> {
+  const identity = await clerkClient.users.getUser(userId);
+  return new Set(identity.emailAddresses
+    .filter(address => address.verification?.status === "verified")
+    .map(address => address.emailAddress.trim().toLowerCase()));
+}
 
 export default router;

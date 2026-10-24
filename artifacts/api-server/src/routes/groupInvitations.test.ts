@@ -94,7 +94,10 @@ after(async () => {
 });
 
 async function request(path = "", method = "GET", user: string | null = owner, body?: object, selectedGroup = groupId) {
-  return fetch(`${base}/groups/${path.startsWith("accept") ? "invitations/accept" : `current/invitations${path}`}`, {
+  const url = path.startsWith("/me/")
+    ? `${base}${path}`
+    : `${base}/groups/${path.startsWith("accept") ? "invitations/accept" : `current/invitations${path}`}`;
+  return fetch(url, {
     method, headers: {
       "Content-Type": "application/json", "x-fishing-group-id": selectedGroup,
       // Deliberately hostile headers must never control emailed destinations.
@@ -113,6 +116,44 @@ async function seed(token: string, extra: Partial<typeof invitations.$inferInser
   }).returning();
   return row;
 }
+
+test("users can see and accept invitations from any group through their verified email", async () => {
+  const currentGroupToken = `inbox-current-${randomUUID()}`;
+  const otherGroupToken = `inbox-other-${randomUUID()}`;
+  const expiredToken = `inbox-expired-${randomUUID()}`;
+  await seed(currentGroupToken, { role: "member" });
+  const other = await seed(otherGroupToken, { groupId: otherGroupId, invitedByUserId: outsider });
+  await seed(expiredToken, { groupId: otherGroupId, invitedByUserId: outsider, expiresAt: new Date(Date.now() - 1000) });
+
+  identityIsVerified = false;
+  const unverified = await request("/me/invitations", "GET", recipient);
+  assert.equal(unverified.status, 200);
+  assert.deepEqual(await unverified.json(), []);
+  assert.equal((await request(`/me/invitations/${other.id}/accept`, "POST", recipient)).status, 403);
+  identityIsVerified = true;
+
+  const list = await request("/me/invitations", "GET", recipient);
+  assert.equal(list.status, 200);
+  const pending = await list.json() as Array<{ id: string; groupId: string; groupName: string; role: string; tokenHash?: string }>;
+  assert.equal(pending.length, 2);
+  assert.ok(pending.every(item => !("tokenHash" in item)));
+  assert.ok(pending.some(item => item.groupId === otherGroupId && item.groupName === "Other invitation test" && item.role === "admin"));
+
+  const wrongRecipient = await request(`/me/invitations/${other.id}/accept`, "POST", member);
+  assert.equal(wrongRecipient.status, 403);
+  const accepted = await request(`/me/invitations/${other.id}/accept`, "POST", recipient);
+  assert.equal(accepted.status, 200, await accepted.clone().text());
+  assert.deepEqual(await accepted.json(), { groupId: otherGroupId });
+  const [membership] = await db.select().from(members).where(and(eq(members.groupId, otherGroupId), eq(members.userId, recipient)));
+  assert.equal(membership.role, "admin");
+  const remaining = await request("/me/invitations", "GET", recipient);
+  assert.deepEqual(await remaining.json(), [{
+    id: pending.find(item => item.groupId === groupId)?.id,
+    groupId, groupName: "Invitation test", role: "member",
+    expiresAt: (await db.select().from(invitations).where(eq(invitations.id, pending.find(item => item.groupId === groupId)!.id)))[0].expiresAt.toISOString(),
+  }]);
+  assert.equal((await request(`/me/invitations/${other.id}/accept`, "POST", recipient)).status, 410);
+});
 
 test("invitation management lifecycle, privacy, throttling and invalid-link protection", async t => {
   await t.test("rejects signed-out users, members and unrelated groups", async () => {

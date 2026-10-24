@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { GetSummaryQueryParams, GetSummaryResponse, GetCatchTimelineQueryParams, GetCatchTimelineResponse } from "@workspace/api-zod";
 import { db, fishingCatchesTable, fishingGroupMembersTable, fishingUsersTable } from "@workspace/db";
@@ -65,7 +65,7 @@ router.get("/stats/timeline", async (req, res): Promise<void> => {
   const counts = await db.execute<{ date: string; count: number }>(sql`
     with totals as (
       select date_trunc(${interval}, ${fishingCatchesTable.caughtAt} at time zone ${timeZone}) as bucket,
-        count(*)::integer as count
+        sum(${fishingCatchesTable.quantity})::integer as count
       from ${fishingCatchesTable}
       where ${filters}
         and ${fishingCatchesTable.caughtAt} >= (${startDate}::date::timestamp at time zone ${timeZone})
@@ -105,7 +105,7 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
 
   const [aggregate] = await db
     .select({
-      totalCatches: count(),
+      totalCatches: sql<number>`coalesce(sum(${fishingCatchesTable.quantity}), 0)::integer`,
       speciesCount: sql<number>`count(distinct ${fishingCatchesTable.speciesId})`,
       anglerCount: sql<number>`count(distinct ${fishingCatchesTable.anglerUserId})`,
       averageWeightGrams: sql<number | null>`avg(${fishingCatchesTable.weightGrams})`,
@@ -115,7 +115,7 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
     .where(and(...filters));
 
   const [personal] = await db
-    .select({ total: count() })
+    .select({ total: sql<number>`coalesce(sum(${fishingCatchesTable.quantity}), 0)::integer` })
     .from(fishingCatchesTable)
     .where(
       and(

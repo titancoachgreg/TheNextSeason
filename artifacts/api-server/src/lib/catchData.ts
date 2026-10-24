@@ -6,6 +6,7 @@ export async function getCatchForGroup(groupId: string, catchId: string) {
   const [row] = await db
     .select({
       id: fishingCatchesTable.id,
+      quantity: fishingCatchesTable.quantity,
       speciesId: fishingCatchesTable.speciesId,
       speciesName: fishSpeciesTable.name,
       anglerUserId: fishingCatchesTable.anglerUserId,
@@ -49,6 +50,7 @@ export async function getCatchForPhotoPath(photoPath: string) {
 
 export function toCatchResponse(row: {
   id: string;
+  quantity: number;
   speciesId: string;
   speciesName: string;
   anglerUserId: string;
@@ -70,6 +72,7 @@ export function toCatchResponse(row: {
 }) {
   return {
     id: row.id,
+    quantity: row.quantity,
     speciesId: row.speciesId,
     speciesName: row.speciesName,
     anglerUserId: row.anglerUserId,

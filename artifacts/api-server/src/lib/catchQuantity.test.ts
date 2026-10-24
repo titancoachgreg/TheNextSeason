@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { after, before, mock, test } from "node:test";
+import express from "express";
+import { clerkClient } from "@clerk/express";
+import { eq } from "drizzle-orm";
+import {
+  db, pool, fishingCatchesTable as catches, fishingGroupsTable as groups,
+  fishingGroupMembersTable as members, fishSpeciesTable as species,
+  fishingUsersTable as users,
+} from "@workspace/db";
+import catchRouter from "../routes/catches";
+import statsRouter from "../routes/stats";
+import { requireAuth } from "../middlewares/requireAuth";
+
+const suffix = randomUUID();
+const userId = `catch-quantity-${suffix}`;
+const groupId = randomUUID();
+const speciesId = randomUUID();
+const email = `${userId}@example.com`;
+let base: string;
+let server: ReturnType<ReturnType<typeof express>["listen"]>;
+
+before(async () => {
+  mock.method(clerkClient.users, "getUser", async (id: string) => ({
+    id, firstName: "Fish", lastName: "Counter", primaryEmailAddressId: "primary",
+    emailAddresses: [{ id: "primary", emailAddress: email, verification: { status: "verified" } }],
+  }));
+  await db.insert(users).values({ id: userId, displayName: "Fish Counter", email });
+  await db.insert(groups).values({ id: groupId, ownerUserId: userId, name: "Catch count fixture", inviteCode: randomUUID() });
+  await db.insert(members).values({ groupId, userId, role: "owner" });
+  await db.insert(species).values({ id: speciesId, name: "Synthetic Bass", slug: `synthetic-bass-${suffix}` });
+
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    Object.assign(req, { auth: Object.assign(
+      () => ({ userId: req.get("x-test-user") ?? null, tokenType: "session_token" }),
+      { [Symbol.for("@clerk/express.auth")]: true },
+    ) });
+    req.log = { warn() {} } as unknown as typeof req.log;
+    next();
+  });
+  app.use(requireAuth, catchRouter, statsRouter);
+  server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  base = `http://127.0.0.1:${address.port}`;
+});
+
+after(async () => {
+  if (server) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  try {
+    await db.delete(catches).where(eq(catches.groupId, groupId));
+    await db.delete(members).where(eq(members.groupId, groupId));
+    await db.delete(groups).where(eq(groups.id, groupId));
+    await db.delete(species).where(eq(species.id, speciesId));
+    await db.delete(users).where(eq(users.id, userId));
+  } finally {
+    mock.restoreAll();
+    await pool.end();
+  }
+});
+
+function request(path: string, method = "GET", body?: object) {
+  return fetch(`${base}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", "x-test-user": userId, "x-fishing-group-id": groupId },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+test("batch fish counts save once and count correctly through history and stats", async () => {
+  const caughtAt = new Date().toISOString();
+  const common = {
+    speciesId, anglerUserId: userId, caughtAt,
+    latitude: 37.073, longitude: -79.604,
+    catchAndRelease: true,
+  };
+  const created = await request("/catches", "POST", { ...common, quantity: 5 });
+  assert.equal(created.status, 201, await created.clone().text());
+  const batch = await created.json() as { id: string; quantity: number; weightLb: number | null };
+  assert.equal(batch.quantity, 5);
+  assert.equal(batch.weightLb, null);
+
+  for (const quantity of [0, 1.5, 1001]) {
+    assert.equal((await request("/catches", "POST", { ...common, quantity })).status, 400);
+  }
+  assert.equal((await request("/catches", "POST", { ...common, quantity: 3, weightLb: 2 })).status, 400);
+  const history = await (await request("/catches")).json() as { catches: Array<{ id: string; quantity: number }>; total: number };
+  assert.equal(history.total, 1);
+  assert.equal(history.catches.length, 1);
+  assert.equal(history.catches[0].quantity, 5);
+
+  const summary = await (await request("/stats/summary")).json() as { totalCatches: number; personalCatchCount: number };
+  assert.equal(summary.totalCatches, 5);
+  assert.equal(summary.personalCatchCount, 5);
+  const timeline = await (await request("/stats/timeline?period=all&timeZone=UTC")).json() as { points: Array<{ count: number }> };
+  assert.equal(timeline.points.reduce((sum, point) => sum + point.count, 0), 5);
+
+  const single = await request("/catches", "POST", { ...common, weightLb: 2 });
+  assert.equal(single.status, 201);
+  const one = await single.json() as { quantity: number; id: string };
+  assert.equal(one.quantity, 1);
+  assert.equal((await request(`/catches/${one.id}`, "PATCH", { quantity: 2 })).status, 400);
+  const convertedToSingle = await request(`/catches/${batch.id}`, "PATCH", { quantity: 1, weightLb: 3 });
+  assert.equal(convertedToSingle.status, 200);
+  const record = await convertedToSingle.json() as { quantity: number; weightLb: number | null };
+  assert.equal(record.quantity, 1);
+  assert.ok(record.weightLb != null);
+  assert.ok(one.id);
+});

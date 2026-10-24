@@ -66,6 +66,31 @@ export const UpdateMyProfileResponse = zod.object({
 
 
 /**
+ * @summary List pending group invitations sent to the user's verified email addresses
+ */
+export const ListMyGroupInvitationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "groupId": zod.string().uuid(),
+  "groupName": zod.string(),
+  "role": zod.enum(['member', 'admin']),
+  "expiresAt": zod.coerce.date()
+})
+export const ListMyGroupInvitationsResponse = zod.array(ListMyGroupInvitationsResponseItem)
+
+
+/**
+ * @summary Accept a pending invitation for one of the user's verified email addresses
+ */
+export const AcceptMyGroupInvitationParams = zod.object({
+  "invitationId": zod.coerce.string().uuid()
+})
+
+export const AcceptMyGroupInvitationResponse = zod.object({
+  "groupId": zod.string().uuid()
+})
+
+
+/**
  * @summary List invitation history for the selected group as an admin
  */
 export const ListGroupInvitationsResponseItem = zod.object({
@@ -297,8 +322,13 @@ export const ListCatchesQueryParams = zod.object({
   "offset": zod.coerce.number().int().min(listCatchesQueryOffsetMin).default(listCatchesQueryOffsetDefault)
 })
 
+export const listCatchesResponseCatchesItemQuantityMax = 1000;
+
+
+
 export const ListCatchesResponse = zod.object({
   "catches": zod.array(zod.object({
+  "quantity": zod.number().int().min(1).max(listCatchesResponseCatchesItemQuantityMax).describe('Number of fish of this species represented by this log entry.'),
   "id": zod.string(),
   "speciesId": zod.string(),
   "speciesName": zod.string(),
@@ -319,13 +349,16 @@ export const ListCatchesResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
-  "total": zod.number().int()
+  "total": zod.number().int().describe('Number of catch log entries in the returned list')
 })
 
 
 /**
  * @summary Record a catch in the current group
  */
+export const createCatchBodyQuantityDefault = 1;
+export const createCatchBodyQuantityMax = 1000;
+
 export const createCatchBodyLatitudeMin = -90;
 export const createCatchBodyLatitudeMax = 90;
 
@@ -352,6 +385,7 @@ export const createCatchBodyPhotoPathMax = 500;
 
 
 export const CreateCatchBody = zod.object({
+  "quantity": zod.number().int().min(1).max(createCatchBodyQuantityMax).default(createCatchBodyQuantityDefault).describe('Quick count of fish sharing species'),
   "speciesId": zod.string(),
   "anglerUserId": zod.string(),
   "caughtAt": zod.coerce.date(),
@@ -367,7 +401,12 @@ export const CreateCatchBody = zod.object({
   "photoPath": zod.string().max(createCatchBodyPhotoPathMax).nullish()
 })
 
+export const createCatchResponseQuantityMax = 1000;
+
+
+
 export const CreateCatchResponse = zod.object({
+  "quantity": zod.number().int().min(1).max(createCatchResponseQuantityMax).describe('Number of fish of this species represented by this log entry.'),
   "id": zod.string(),
   "speciesId": zod.string(),
   "speciesName": zod.string(),
@@ -397,7 +436,12 @@ export const GetCatchParams = zod.object({
   "catchId": zod.coerce.string()
 })
 
+export const getCatchResponseQuantityMax = 1000;
+
+
+
 export const GetCatchResponse = zod.object({
+  "quantity": zod.number().int().min(1).max(getCatchResponseQuantityMax).describe('Number of fish of this species represented by this log entry.'),
   "id": zod.string(),
   "speciesId": zod.string(),
   "speciesName": zod.string(),
@@ -427,6 +471,8 @@ export const UpdateCatchParams = zod.object({
   "catchId": zod.coerce.string()
 })
 
+export const updateCatchBodyQuantityMax = 1000;
+
 export const updateCatchBodyLatitudeMin = -90;
 export const updateCatchBodyLatitudeMax = 90;
 
@@ -453,6 +499,7 @@ export const updateCatchBodyPhotoPathMax = 500;
 
 
 export const UpdateCatchBody = zod.object({
+  "quantity": zod.number().int().min(1).max(updateCatchBodyQuantityMax).optional().describe('Fish count; omitted values retain the existing count. Measurements must be blank when greater than one.'),
   "speciesId": zod.string().optional(),
   "anglerUserId": zod.string().optional(),
   "caughtAt": zod.coerce.date().optional(),
@@ -468,7 +515,12 @@ export const UpdateCatchBody = zod.object({
   "photoPath": zod.string().max(updateCatchBodyPhotoPathMax).nullish()
 })
 
+export const updateCatchResponseQuantityMax = 1000;
+
+
+
 export const UpdateCatchResponse = zod.object({
+  "quantity": zod.number().int().min(1).max(updateCatchResponseQuantityMax).describe('Number of fish of this species represented by this log entry.'),
   "id": zod.string(),
   "speciesId": zod.string(),
   "speciesName": zod.string(),
@@ -532,7 +584,7 @@ export const GetCatchTimelineQueryParams = zod.object({
 export const getCatchTimelineResponseStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const getCatchTimelineResponseEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const getCatchTimelineResponsePointsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
-export const getCatchTimelineResponsePointsItemCountMin = 0;
+export const getCatchTimelineResponseCountMin = 0;
 
 
 
@@ -543,9 +595,9 @@ export const GetCatchTimelineResponse = zod.object({
   "startDate": zod.string().regex(getCatchTimelineResponseStartDateRegExp).describe('Local calendar date'),
   "endDate": zod.string().regex(getCatchTimelineResponseEndDateRegExp).describe('Inclusive local calendar date'),
   "points": zod.array(zod.object({
-  "date": zod.string().regex(getCatchTimelineResponsePointsItemDateRegExp).describe('Local calendar date of the bucket start'),
-  "count": zod.number().int().min(getCatchTimelineResponsePointsItemCountMin)
-}))
+  "date": zod.string().regex(getCatchTimelineResponsePointsItemDateRegExp).describe('Local calendar date of the bucket start')
+})),
+  "count": zod.number().int().min(getCatchTimelineResponseCountMin).optional().describe('Individual fish')
 })
 
 
@@ -556,13 +608,20 @@ export const GetSummaryQueryParams = zod.object({
   "anglerUserId": zod.coerce.string().optional()
 })
 
+export const getSummaryResponseHeaviestCatchOneQuantityMax = 1000;
+
+export const getSummaryResponseLongestCatchOneQuantityMax = 1000;
+
+
+
 export const GetSummaryResponse = zod.object({
-  "totalCatches": zod.number().int(),
+  "totalCatches": zod.number().int().describe('Total individual fish across the selected group'),
   "speciesCount": zod.number().int(),
   "anglerCount": zod.number().int(),
   "measuredWeightAverageLb": zod.number().nullable(),
   "measuredLengthAverageIn": zod.number().nullable(),
   "heaviestCatch": zod.union([zod.object({
+  "quantity": zod.number().int().min(1).max(getSummaryResponseHeaviestCatchOneQuantityMax).describe('Number of fish of this species represented by this log entry.'),
   "id": zod.string(),
   "speciesId": zod.string(),
   "speciesName": zod.string(),
@@ -584,6 +643,7 @@ export const GetSummaryResponse = zod.object({
   "updatedAt": zod.coerce.date()
 }),zod.null()]),
   "longestCatch": zod.union([zod.object({
+  "quantity": zod.number().int().min(1).max(getSummaryResponseLongestCatchOneQuantityMax).describe('Number of fish of this species represented by this log entry.'),
   "id": zod.string(),
   "speciesId": zod.string(),
   "speciesName": zod.string(),
@@ -604,7 +664,7 @@ export const GetSummaryResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }),zod.null()]),
-  "personalCatchCount": zod.number().int()
+  "personalCatchCount": zod.number().int().describe('Individual fish logged by the selected angler or signed-in user')
 })
 
 

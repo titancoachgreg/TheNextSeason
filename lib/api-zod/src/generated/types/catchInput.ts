@@ -7,6 +7,12 @@
  */
 
 export interface CatchInput {
+  /**
+     * Quick count of fish sharing species
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity?: number;
   speciesId: string;
   anglerUserId: string;
   caughtAt: Date;

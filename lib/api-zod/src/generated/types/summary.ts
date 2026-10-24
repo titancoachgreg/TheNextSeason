@@ -8,6 +8,7 @@
 import type { Catch } from './catch';
 
 export interface Summary {
+  /** Total individual fish across the selected group */
   totalCatches: number;
   speciesCount: number;
   anglerCount: number;
@@ -17,5 +18,6 @@ export interface Summary {
   measuredLengthAverageIn: number | null;
   heaviestCatch: Catch | null;
   longestCatch: Catch | null;
+  /** Individual fish logged by the selected angler or signed-in user */
   personalCatchCount: number;
 }

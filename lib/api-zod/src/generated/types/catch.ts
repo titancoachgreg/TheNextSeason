@@ -7,6 +7,12 @@
  */
 
 export interface Catch {
+  /**
+     * Number of fish of this species represented by this log entry.
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
   id: string;
   speciesId: string;
   speciesName: string;

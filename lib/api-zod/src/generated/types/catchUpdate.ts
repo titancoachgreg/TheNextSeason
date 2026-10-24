@@ -7,6 +7,12 @@
  */
 
 export interface CatchUpdate {
+  /**
+     * Fish count; omitted values retain the existing count. Measurements must be blank when greater than one.
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity?: number;
   speciesId?: string;
   anglerUserId?: string;
   caughtAt?: Date;

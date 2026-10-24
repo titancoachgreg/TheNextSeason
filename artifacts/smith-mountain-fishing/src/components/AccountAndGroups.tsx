@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useGetMe, type GroupInvitation } from "@workspace/api-client-react";
+import { useGetMe, type AccountGroupInvitation, type GroupInvitation } from "@workspace/api-client-react";
 import { TimeZoneSetting } from "./UserTimeZone";
 import { pendingInvitationKey, resolvePendingInvitation } from "@/lib/invitationContext";
 
@@ -78,6 +78,52 @@ export function AccountCard() {
     <TimeZoneSetting/>
     <button className="account-link" type="button" onClick={() => openUserProfile()}>Email & sign-in settings</button>
     <Link href="/account#delete-account" className="account-link">Delete account…</Link>
+  </section>;
+}
+
+export function MyGroupInvitations() {
+  const { user } = useUser();
+  const cache = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const query = useQuery<AccountGroupInvitation[]>({
+    queryKey: ["my-group-invitations", user?.id],
+    queryFn: () => accountRequest("/me/invitations", undefined, "GET"),
+    enabled: !!user,
+    staleTime: 0,
+    refetchInterval: 30000,
+    retry: false,
+  });
+  const accept = async (invitation: AccountGroupInvitation) => {
+    setBusy(invitation.id);
+    setMessage("");
+    try {
+      const result = await accountRequest(`/me/invitations/${encodeURIComponent(invitation.id)}/accept`, undefined, "POST");
+      localStorage.setItem(activeGroupKey, result.groupId);
+      window.location.assign(`${import.meta.env.BASE_URL.replace(/\/$/, "")}/map`);
+    } catch (error) {
+      setMessage((error as Error).message);
+      await query.refetch();
+    } finally {
+      setBusy(null);
+    }
+  };
+  return <section className="settings-card my-group-invitations" aria-label="Invitations to your groups">
+    <h2>Invitations to other groups</h2>
+    <p>See invitations sent to your verified email addresses, no matter which group is selected.</p>
+    {query.isPending && <p>Checking for invitations…</p>}
+    {query.isError && <p role="alert">{(query.error as Error).message} <button className="account-link" type="button" onClick={() => void query.refetch()}>Try again</button></p>}
+    {!query.isPending && !query.isError && query.data?.length === 0 && <p>No pending invitations to other groups.</p>}
+    <ul className="invitation-list">
+      {query.data?.map(invitation => <li key={invitation.id} data-testid={`my-invitation-${invitation.id}`}>
+        <div className="invitation-summary"><strong>{invitation.groupName}</strong><span className="invitation-state">Pending</span></div>
+        <p>Invited as {invitation.role} · Expires {new Date(invitation.expiresAt).toLocaleDateString()}</p>
+        <button className="account-action" type="button" disabled={!!busy} onClick={() => void accept(invitation)}>
+          {busy === invitation.id ? "Joining…" : "Accept and switch to group"}
+        </button>
+      </li>)}
+    </ul>
+    {message && <p role="alert">{message}</p>}
   </section>;
 }
 

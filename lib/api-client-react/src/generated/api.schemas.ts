@@ -40,8 +40,6 @@ export type CatchTimelinePointsItem = {
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
   date: string;
-  /** @minimum 0 */
-  count: number;
 };
 
 export interface CatchTimeline {
@@ -59,6 +57,11 @@ export interface CatchTimeline {
      */
   endDate: string;
   points: CatchTimelinePointsItem[];
+  /**
+     * Individual fish
+     * @minimum 0
+     */
+  count?: number;
 }
 
 export type AccountDeletionConfirmationConfirmation = typeof AccountDeletionConfirmationConfirmation[keyof typeof AccountDeletionConfirmationConfirmation];
@@ -115,6 +118,26 @@ export interface GroupInvitation {
   /** @nullable */
   revokedAt: string | null;
   resendAvailableAt: string;
+}
+
+export type AccountGroupInvitationRole = typeof AccountGroupInvitationRole[keyof typeof AccountGroupInvitationRole];
+
+
+export const AccountGroupInvitationRole = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export interface AccountGroupInvitation {
+  id: string;
+  groupId: string;
+  groupName: string;
+  role: AccountGroupInvitationRole;
+  expiresAt: string;
+}
+
+export interface GroupInvitationAcceptance {
+  groupId: string;
 }
 
 export interface GroupNameUpdate {
@@ -374,6 +397,12 @@ export interface Species {
 }
 
 export interface Catch {
+  /**
+     * Number of fish of this species represented by this log entry.
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
   id: string;
   speciesId: string;
   speciesName: string;
@@ -406,6 +435,12 @@ export interface Catch {
 }
 
 export interface CatchInput {
+  /**
+     * Quick count of fish sharing species
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity?: number;
   speciesId: string;
   anglerUserId: string;
   caughtAt: string;
@@ -464,6 +499,12 @@ export interface CatchInput {
 }
 
 export interface CatchUpdate {
+  /**
+     * Fish count; omitted values retain the existing count. Measurements must be blank when greater than one.
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity?: number;
   speciesId?: string;
   anglerUserId?: string;
   caughtAt?: string;
@@ -523,10 +564,12 @@ export interface CatchUpdate {
 
 export interface CatchListResponse {
   catches: Catch[];
+  /** Number of catch log entries in the returned list */
   total: number;
 }
 
 export interface Summary {
+  /** Total individual fish across the selected group */
   totalCatches: number;
   speciesCount: number;
   anglerCount: number;
@@ -536,6 +579,7 @@ export interface Summary {
   measuredLengthAverageIn: number | null;
   heaviestCatch: Catch | null;
   longestCatch: Catch | null;
+  /** Individual fish logged by the selected angler or signed-in user */
   personalCatchCount: number;
 }
 

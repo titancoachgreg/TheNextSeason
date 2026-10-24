@@ -91,6 +91,44 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /me/invitations:
+    get:
+      operationId: listMyGroupInvitations
+      tags: [fishing]
+      summary: List pending group invitations sent to the user's verified email addresses
+      responses:
+        "200":
+          description: Pending invitations from any group without bearer tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AccountGroupInvitation" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /me/invitations/{invitationId}/accept:
+    post:
+      operationId: acceptMyGroupInvitation
+      tags: [fishing]
+      summary: Accept a pending invitation for one of the user's verified email addresses
+      parameters:
+        - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Invitation accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupInvitationAcceptance" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          description: Invitation is expired, revoked, or has already been used
   /groups/current/invitations:
     get:
       operationId: listGroupInvitations
@@ -745,7 +783,7 @@ components:
             required: [date, count]
             properties:
               date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', description: Local calendar date of the bucket start }
-              count: { type: integer, minimum: 0 }
+        count: { type: integer, minimum: 0, description: Individual fish, including batch quantities, in this timeline bucket }
     AccountDeletionConfirmation:
       type: object
       required: [confirmation]
@@ -770,6 +808,20 @@ components:
         acceptedAt: { type: [string, "null"], format: date-time }
         revokedAt: { type: [string, "null"], format: date-time }
         resendAvailableAt: { type: string, format: date-time }
+    AccountGroupInvitation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        groupName: { type: string }
+        role: { type: string, enum: [member, admin] }
+        expiresAt: { type: string, format: date-time }
+      required: [id, groupId, groupName, role, expiresAt]
+    GroupInvitationAcceptance:
+      type: object
+      properties:
+        groupId: { type: string, format: uuid }
+      required: [groupId]
     GroupNameUpdate:
       type: object
       required: [groupId, name]
@@ -929,6 +981,7 @@ components:
     Catch:
       type: object
       properties:
+        quantity: { type: integer, minimum: 1, maximum: 1000, description: Number of fish of this species represented by this log entry. }
         id: { type: string }
         speciesId: { type: string }
         speciesName: { type: string }
@@ -951,6 +1004,7 @@ components:
       required:
         - id
         - speciesId
+        - quantity
         - speciesName
         - anglerUserId
         - anglerName
@@ -971,6 +1025,7 @@ components:
     CatchInput:
       type: object
       properties:
+        quantity: { type: integer, minimum: 1, maximum: 1000, default: 1, description: Quick count of fish sharing species, angler, location and time. Measurements must be blank when greater than one. }
         speciesId: { type: string }
         anglerUserId: { type: string }
         caughtAt: { type: string, format: date-time }
@@ -988,6 +1043,7 @@ components:
     CatchUpdate:
       type: object
       properties:
+        quantity: { type: integer, minimum: 1, maximum: 1000, description: Fish count; omitted values retain the existing count. Measurements must be blank when greater than one. }
         speciesId: { type: string }
         anglerUserId: { type: string }
         caughtAt: { type: string, format: date-time }
@@ -1007,12 +1063,12 @@ components:
         catches:
           type: array
           items: { $ref: "#/components/schemas/Catch" }
-        total: { type: integer }
+        total: { type: integer, description: Number of catch log entries in the returned list, not total individual fish }
       required: [catches, total]
     Summary:
       type: object
       properties:
-        totalCatches: { type: integer }
+        totalCatches: { type: integer, description: Total individual fish across the selected group, including batch quantities }
         speciesCount: { type: integer }
         anglerCount: { type: integer }
         measuredWeightAverageLb: { type: ["number", "null"] }
@@ -1025,7 +1081,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Catch"
             - type: "null"
-        personalCatchCount: { type: integer }
+        personalCatchCount: { type: integer, description: Individual fish logged by the selected angler or signed-in user, including batch quantities }
       required: [totalCatches, speciesCount, anglerCount, measuredWeightAverageLb, measuredLengthAverageIn, heaviestCatch, longestCatch, personalCatchCount]
     UploadRequest:
       type: object

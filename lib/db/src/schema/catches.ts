@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   timestamp,
   text,
@@ -19,6 +21,7 @@ export const fishingCatchesTable = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     groupId: uuid("group_id").notNull().references(() => fishingGroupsTable.id),
     speciesId: uuid("species_id").notNull().references(() => fishSpeciesTable.id),
+    quantity: integer("quantity").notNull().default(1),
     anglerUserId: text("angler_user_id").notNull().references(() => fishingUsersTable.id),
     tripId: uuid("trip_id").references(() => fishingTripsTable.id),
     caughtAt: timestamp("caught_at", { withTimezone: true }).notNull(),
@@ -37,6 +40,8 @@ export const fishingCatchesTable = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
   (table) => [
+    check("fishing_catches_quantity_range", sql`${table.quantity} between 1 and 1000`),
+    check("fishing_catches_batch_measurements", sql`${table.quantity} = 1 or (${table.weightGrams} is null and ${table.lengthMm} is null and ${table.girthMm} is null)`),
     index("fishing_catches_group_caught_at_idx").on(table.groupId, table.caughtAt),
     index("fishing_catches_species_idx").on(table.speciesId),
     index("fishing_catches_angler_idx").on(table.anglerUserId),

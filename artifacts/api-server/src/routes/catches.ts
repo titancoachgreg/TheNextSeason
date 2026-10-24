@@ -58,6 +58,7 @@ router.get("/catches", async (req, res): Promise<void> => {
   const rows = await db
     .select({
       id: fishingCatchesTable.id,
+      quantity: fishingCatchesTable.quantity,
       speciesId: fishingCatchesTable.speciesId,
       speciesName: fishSpeciesTable.name,
       anglerUserId: fishingCatchesTable.anglerUserId,
@@ -89,6 +90,7 @@ router.get("/catches", async (req, res): Promise<void> => {
     ListCatchesResponse.parse({
       catches: rows.map((row) => ({
         id: row.id,
+        quantity: row.quantity,
         speciesId: row.speciesId,
         speciesName: row.speciesName,
         anglerUserId: row.anglerUserId,
@@ -131,6 +133,10 @@ router.post("/catches", async (req, res): Promise<void> => {
     return;
   }
   const body = parsed.data;
+  if ((body.quantity ?? 1) > 1 && [body.weightLb, body.lengthIn, body.girthIn].some(value => value != null)) {
+    res.status(400).json({ error: "For multiple fish, leave individual measurements blank or log each measured fish separately." });
+    return;
+  }
   if (!validCoordinatePair(body.latitude, body.longitude)) {
     res.status(400).json({ error: "Latitude and longitude must both be set or both be blank" });
     return;
@@ -153,6 +159,7 @@ router.post("/catches", async (req, res): Promise<void> => {
     .values({
       groupId: context.group.id,
       speciesId: body.speciesId,
+      quantity: body.quantity ?? 1,
       anglerUserId: body.anglerUserId,
       caughtAt: toDate(body.caughtAt),
       latitude: body.latitude ?? null,
@@ -227,6 +234,16 @@ router.patch("/catches/:catchId", async (req, res): Promise<void> => {
     return;
   }
   const body = parsed.data;
+  const quantity = body.quantity ?? existing.quantity;
+  const measurements = [
+    body.weightLb !== undefined ? body.weightLb : existing.weightGrams,
+    body.lengthIn !== undefined ? body.lengthIn : existing.lengthMm,
+    body.girthIn !== undefined ? body.girthIn : existing.girthMm,
+  ];
+  if (quantity > 1 && measurements.some(value => value != null)) {
+    res.status(400).json({ error: "For multiple fish, clear individual measurements or log each measured fish separately." });
+    return;
+  }
   const latitude = hasField(body, "latitude") ? body.latitude : existing.latitude;
   const longitude = hasField(body, "longitude") ? body.longitude : existing.longitude;
   if (!validCoordinatePair(latitude, longitude)) {
@@ -249,6 +266,7 @@ router.patch("/catches/:catchId", async (req, res): Promise<void> => {
   const update: Partial<typeof fishingCatchesTable.$inferInsert> = {
     updatedAt: new Date(),
   };
+  if (body.quantity !== undefined) update.quantity = body.quantity;
   if (hasField(body, "speciesId") && body.speciesId !== undefined) update.speciesId = body.speciesId;
   if (hasField(body, "anglerUserId") && body.anglerUserId !== undefined) update.anglerUserId = body.anglerUserId;
   if (hasField(body, "caughtAt") && body.caughtAt !== undefined) update.caughtAt = toDate(body.caughtAt);

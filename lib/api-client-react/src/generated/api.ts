@@ -28,6 +28,7 @@ import type {
   AcceptGroupInvitation200,
   AccountDeletionConfirmation,
   AccountDeletionStatus,
+  AccountGroupInvitation,
   BadRequestResponse,
   Catch,
   CatchInput,
@@ -44,6 +45,7 @@ import type {
   GroupEmailInvitation,
   GroupInput,
   GroupInvitation,
+  GroupInvitationAcceptance,
   GroupInvitationToken,
   GroupMemberRoleUpdate,
   GroupNameUpdate,
@@ -473,6 +475,181 @@ export const useUpdateMyProfile = <TError = ErrorType<BadRequestResponse | Unaut
         TContext
       > => {
       return useMutation(getUpdateMyProfileMutationOptions(options), queryClient);
+    }
+
+export const getListMyGroupInvitationsUrl = () => {
+
+
+
+
+  return `/api/me/invitations`
+}
+
+/**
+ * @summary List pending group invitations sent to the user's verified email addresses
+ */
+export const listMyGroupInvitations = async ( options?: Parameters<typeof customFetch>[1]): Promise<AccountGroupInvitation[]> => {
+
+  return customFetch<AccountGroupInvitation[]>(getListMyGroupInvitationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyGroupInvitationsQueryKey = () => {
+    return [
+    `/api/me/invitations`
+    ] as const;
+    }
+
+
+export const getListMyGroupInvitationsQueryOptions = <TData = Awaited<ReturnType<typeof listMyGroupInvitations>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyGroupInvitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyGroupInvitationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyGroupInvitations>>> = ({ signal }) => listMyGroupInvitations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyGroupInvitations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMyGroupInvitationsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyGroupInvitations>>>
+export type ListMyGroupInvitationsQueryError = ErrorType<UnauthorizedResponse>
+
+
+export function useListMyGroupInvitations<TData = Awaited<ReturnType<typeof listMyGroupInvitations>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyGroupInvitations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyGroupInvitations>>,
+          TError,
+          Awaited<ReturnType<typeof listMyGroupInvitations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyGroupInvitations<TData = Awaited<ReturnType<typeof listMyGroupInvitations>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyGroupInvitations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyGroupInvitations>>,
+          TError,
+          Awaited<ReturnType<typeof listMyGroupInvitations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyGroupInvitations<TData = Awaited<ReturnType<typeof listMyGroupInvitations>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyGroupInvitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List pending group invitations sent to the user's verified email addresses
+ */
+
+export function useListMyGroupInvitations<TData = Awaited<ReturnType<typeof listMyGroupInvitations>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyGroupInvitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMyGroupInvitationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAcceptMyGroupInvitationUrl = (invitationId: string,) => {
+
+
+
+
+  return `/api/me/invitations/${invitationId}/accept`
+}
+
+/**
+ * @summary Accept a pending invitation for one of the user's verified email addresses
+ */
+export const acceptMyGroupInvitation = async (invitationId: string, options?: Parameters<typeof customFetch>[1]): Promise<GroupInvitationAcceptance> => {
+
+  return customFetch<GroupInvitationAcceptance>(getAcceptMyGroupInvitationUrl(invitationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAcceptMyGroupInvitationMutationKey = () => ['acceptMyGroupInvitation'] as const;
+
+export const getAcceptMyGroupInvitationMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptMyGroupInvitation>>, TError,AcceptMyGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptMyGroupInvitation>>, TError,AcceptMyGroupInvitationMutationVariables, TContext> => {
+
+const mutationKey = getAcceptMyGroupInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptMyGroupInvitation>>, AcceptMyGroupInvitationMutationVariables> = (props) => {
+          const {invitationId} = props ?? {};
+
+          return  acceptMyGroupInvitation(invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptMyGroupInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof acceptMyGroupInvitation>>>
+
+    export type AcceptMyGroupInvitationMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | void>
+    export type AcceptMyGroupInvitationMutationVariables = {invitationId: string}
+
+    /**
+ * @summary Accept a pending invitation for one of the user's verified email addresses
+ */
+export const useAcceptMyGroupInvitation = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptMyGroupInvitation>>, TError,AcceptMyGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptMyGroupInvitation>>,
+        TError,
+        AcceptMyGroupInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptMyGroupInvitationMutationOptions(options), queryClient);
     }
 
 export const getListGroupInvitationsUrl = () => {
