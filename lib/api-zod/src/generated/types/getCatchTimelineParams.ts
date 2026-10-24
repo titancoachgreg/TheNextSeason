@@ -9,6 +9,7 @@ import type { GetCatchTimelinePeriod } from './getCatchTimelinePeriod';
 
 export type GetCatchTimelineParams = {
 anglerUserId?: string;
+speciesId?: string;
 savedLocationId?: string;
 /**
  * @maxLength 64

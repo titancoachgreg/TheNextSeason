@@ -606,6 +606,41 @@ h1,h2,h3,.brand { font-family: 'Outfit', sans-serif; }
 @media (max-width:1050px) {
   .sidebar { width:220px;flex-basis:220px; }.dashboard-grid { grid-template-columns:1fr; }.side-column { display:grid;grid-template-columns:.8fr 1.2fr; }.stat-feature { min-height:100%; }.quick-entry-layout { grid-template-columns:minmax(0,1fr) 210px;gap:16px; }.hero { gap:25px; }.hero-copy { padding-left:0; }.hero-art { height:400px; }
 }
+.stats-filters { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;align-items:start; }
+.stats-filter-stack { display:flex;flex-direction:column;grid-column:1;grid-row:1 / span 2;gap:10px;min-width:0; }
+.stats-filter-stack>.field { margin:0; }
+.stats-filters>.stats-saved-spot-filter { grid-column:2;grid-row:1;margin:0;min-width:0; }
+@media(max-width:600px) {
+  .stats-filters { grid-template-columns:1fr;align-items:stretch; }
+  .stats-filter-stack,.stats-filters>.stats-saved-spot-filter { grid-column:1;grid-row:auto; }
+}
+.groups-home-page { min-height:100dvh;padding:22px clamp(16px,5vw,64px) 60px;background:#f3f0e3;color:#17343e; }
+.groups-home-header { width:min(100%,1000px);margin:0 auto 54px;display:flex;align-items:center;justify-content:space-between;gap:18px; }
+.groups-home-actions { display:flex;align-items:center;gap:16px; }
+.groups-home-actions .account-link { display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap; }
+.groups-home-card { width:min(100%,720px);margin:0 auto;padding:32px;background:#fffdf7;border:1px solid #d7dfd7;border-radius:15px;box-shadow:0 12px 36px #153d4812; }
+.groups-home-card h1 { margin:6px 0 8px;font:600 34px/1.15 'Outfit',sans-serif;color:#17343e; }
+.groups-home-description { margin:0;color:#71817b;font-size:13px;line-height:1.6; }
+.groups-home-list { display:grid;gap:10px;margin:24px 0 18px; }
+.group-choice-card { width:100%;display:flex;align-items:center;gap:13px;padding:13px;text-align:left;color:#17343e;background:#fffdf7;border:1px solid #d7dfd7;border-radius:10px;cursor:pointer;transition:border-color .16s,background .16s,transform .16s; }
+.group-choice-card:hover { border-color:#8daea0;background:#f5f6ed;transform:translateY(-1px); }
+.group-choice-card:focus-visible { outline:2px solid #176b70;outline-offset:2px; }
+.group-choice-icon { width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:12px;background:#e5eee5;color:#176b70; }
+.group-choice-copy { display:flex;flex:1;flex-direction:column;gap:4px;min-width:0; }
+.group-choice-copy strong { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px 'Outfit',sans-serif; }
+.group-choice-copy span { color:#71817b;font-size:10px;text-transform:capitalize; }
+.group-choice-action { display:inline-flex;align-items:center;gap:6px;color:#176b70;font-size:11px;font-weight:700;white-space:nowrap; }
+.groups-home-card>.btn { margin-top:4px; }
+@media(max-width:600px) {
+  .groups-home-page { padding:18px 15px 38px; }
+  .groups-home-header { margin-bottom:32px; }
+  .groups-home-actions { gap:7px; }
+  .groups-home-actions .account-link { font-size:10px; }
+  .groups-home-card { padding:22px 17px; }
+  .groups-home-card h1 { font-size:29px; }
+  .group-choice-card { gap:9px;padding:11px; }
+  .group-choice-action { font-size:10px; }
+}
 @media (max-width:760px) {
   .sidebar { position:fixed;left:0;top:0;bottom:0;height:100dvh;width:275px;transform:translateX(-102%);transition:transform .22s ease;box-shadow:12px 0 28px #152e3220; }.sidebar-open { transform:translateX(0); }.sidebar-top { display:flex;justify-content:space-between;align-items:center; }.mobile-close { display:grid;place-items:center;border:0;background:transparent;color:#d9e7df;width:38px;height:38px; }.scrim { display:block;position:fixed;inset:0;z-index:14;border:0;background:#142d3185; }
   .topbar { min-height:58px;padding:0 16px; }.menu-toggle { display:grid;place-items:center;background:transparent;border:0;padding:6px;color:#30565a; }.crumb { gap:6px;font-size:10px; }.crumb span { display:none; }.top-actions { gap:9px; }.weather-pill { display:none; }.top-log { min-height:37px;padding:0 11px; }.page-content { padding:23px 16px 42px; }.page-heading { margin:8px 0 21px;align-items:flex-start; }.page-heading h1,.welcome-row h1 { font-size:34px; }.page-heading>.btn { align-self:center; }.welcome-row { align-items:flex-start;flex-direction:column;padding-bottom:20px; }.welcome-actions { width:100%; }.welcome-actions .btn { flex:1; }.dashboard-grid { gap:13px; }.map-panel { padding:16px 15px 0; }.map-compact { height:285px;margin:15px -15px 0; }.side-column { display:flex; }.stat-feature { min-height:190px; }.recent-panel { padding:17px 15px 4px; }.tip-strip { flex-wrap:wrap;padding:13px; }.tip-strip .btn { margin-left:auto; }

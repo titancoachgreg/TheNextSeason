@@ -88,7 +88,7 @@ function Brand({inverse=false}:{inverse?:boolean}) { return <Link href="/" class
 function Shell({children,title,eyebrow,showLogActions=true}:{children:ReactNode;title:string;eyebrow?:string;showLogActions?:boolean}) {
   const [open,setOpen]=useState(false);
   const {signOut}=useClerk();
-  const nav=[["/map","Lake map",Compass],["/history","Catch history",History],["/settings","Group settings",Settings],["/account","My account",Pencil]] as const;
+  const nav=[["/map","Lake map",Compass],["/groups","My groups",Users],["/history","Catch history",History],["/settings","Group settings",Settings],["/account","My account",Pencil]] as const;
   const isNavActive=(path:string)=>{const currentPath=stripBase(window.location.pathname);return path==="/history"?currentPath===path||currentPath.startsWith(`${path}/`):currentPath===path};
   return <div className="app-shell">
     <aside className={`sidebar ${open?"sidebar-open":""}`}>
@@ -115,10 +115,14 @@ function ErrorState({retry}:{retry:()=>void}) {return <div className="empty-stat
 function LoadingRows() {return <div className="skeleton-list" aria-label="Loading catches">{[1,2,3].map(n=><div className="skeleton-row" key={n}><i/><span/><span/><b/></div>)}</div>;}
 
 function Landing() {
-  const {isSignedIn}=useUser();
-  const {data:me}=useGetMe();
+  const {isSignedIn,isLoaded}=useUser();
+  const me=useGetMe({query:{queryKey:getGetMeQueryKey(),enabled:isSignedIn}});
   const health=useHealthCheck({query:{queryKey:getHealthCheckQueryKey(),retry:1}});
-  if(isSignedIn) return <Redirect to={me?.groups?.length?"/map":"/group/setup"}/>;
+  if(isSignedIn) {
+    if(!isLoaded||me.isLoading)return <div className="auth-loading"><div className="brand-mark"><Waves/></div><span/></div>;
+    if(me.isError)return <div className="auth-loading"><Notice kind="error">Couldn’t load your groups. <button type="button" className="account-link" onClick={()=>void me.refetch()}>Try again</button></Notice></div>;
+    return <Redirect to={me.data?.groups?.length?"/groups":"/group/setup"}/>;
+  }
   return <div className="landing">
     <header className="landing-nav"><Brand/><div className="landing-nav-right"><a href="#how-it-works">How it works</a><Link href="/sign-in" className="nav-signin" data-testid="link-sign-in">Sign in <ArrowRight size={15}/></Link></div></header>
     <section className="hero">
@@ -131,6 +135,28 @@ function Landing() {
     <section className="landing-cta"><div><div className="kicker">THE NEXT ONE’S YOURS</div><h2>Make this one<br/><em>easy to remember.</em></h2></div><Link href="/sign-up" className="btn btn-cream btn-large">Create a group logbook <ArrowRight size={18}/></Link></section>
     <footer className="landing-footer"><Brand inverse/><span>A private logbook for life on Smith Mountain Lake.</span><span>Made for the people who fish together.</span></footer>
   </div>;
+}
+
+function GroupSelectionPage() {
+  const {isLoaded,isSignedIn}=useUser();
+  const me=useGetMe({query:{queryKey:getGetMeQueryKey(),enabled:isSignedIn}});
+  const {signOut}=useClerk();
+  if(!isLoaded||isSignedIn&&me.isLoading)return <div className="auth-loading"><div className="brand-mark"><Waves/></div><span/></div>;
+  if(!isSignedIn)return <Redirect to="/sign-in"/>;
+  if(me.isError)return <main className="groups-home-page"><header className="groups-home-header"><Brand/></header><section className="groups-home-card"><Notice kind="error">Couldn’t load your groups. <button type="button" className="account-link" onClick={()=>void me.refetch()}>Try again</button></Notice></section></main>;
+  const groups=me.data?.groups??[];
+  if(!groups.length)return <Redirect to="/group/setup"/>;
+  const openGroup=(groupId:string)=>{localStorage.setItem(activeGroupKey,groupId);queryClient.clear();window.location.assign(`${basePath}/map`)};
+  return <main className="groups-home-page">
+    <header className="groups-home-header"><Brand/><div className="groups-home-actions"><Link href="/account" className="account-link">My account</Link><button type="button" className="account-link" onClick={()=>void signOut({redirectUrl:basePath||"/"})}><LogOut size={15}/> Sign out</button></div></header>
+    <section className="groups-home-card" aria-labelledby="groups-home-title">
+      <div className="kicker">YOUR FISHING CREWS</div><h1 id="groups-home-title">Choose a group</h1><p className="groups-home-description">Open the logbook for the crew you’re fishing with.</p>
+      <div className="groups-home-list">{groups.map(group=><button className="group-choice-card" key={group.groupId} type="button" onClick={()=>openGroup(group.groupId)} data-testid={`button-open-group-${group.groupId}`}>
+        <span className="group-choice-icon"><Users size={19}/></span><span className="group-choice-copy"><strong>{group.name}</strong><span>{group.role.charAt(0).toUpperCase()+group.role.slice(1)}</span></span><span className="group-choice-action">Open group <ArrowRight size={16}/></span>
+      </button>)}</div>
+      <Button href="/group/setup" variant="outline"><Plus size={16}/> Create or join another group</Button>
+    </section>
+  </main>;
 }
 
 function HomeMap() {
@@ -364,20 +390,33 @@ function CatchDetail({id}:{id:string}) {
 function StatsPage() {
   const [angler,setAngler]=useState("");
   const [spotId,setSpotId]=useState("");
+  const [speciesId,setSpeciesId]=useState("");
   const group=useGetCurrentGroup();
   const savedLocations=useListSavedLocations();
+  const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});
+  const selectedAngler=group.data?.members.some(member=>member.userId===angler)?angler:"";
   const selectedSpotId=savedLocations.data?.some(location=>location.id===spotId)?spotId:"";
+  const selectedSpeciesId=species.data?.some(item=>item.id===speciesId)?speciesId:"";
+  const selectedAnglerName=group.data?.members.find(member=>member.userId===selectedAngler)?.displayName;
   const selectedSpotName=savedLocations.data?.find(location=>location.id===selectedSpotId)?.name;
-  const summaryParams={...(angler?{anglerUserId:angler}:{}),...(selectedSpotId?{savedLocationId:selectedSpotId}:{})};
+  const selectedSpeciesName=species.data?.find(item=>item.id===selectedSpeciesId)?.name;
+  const filterLabel=[selectedAnglerName,selectedSpeciesName,selectedSpotName].filter(Boolean).join(" · ");
+  const summaryParams={...(selectedAngler?{anglerUserId:selectedAngler}:{}),...(selectedSpotId?{savedLocationId:selectedSpotId}:{}),...(selectedSpeciesId?{speciesId:selectedSpeciesId}:{})};
   const q=useGetSummary(Object.keys(summaryParams).length?summaryParams:undefined);
   if(q.isLoading)return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/><LoadingRows/></Shell>;
   if(q.isError)return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/><ErrorState retry={()=>q.refetch()}/></Shell>;
   const s=q.data;const biggest=s?.heaviestCatch,longest=s?.longestCatch;
   return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/>
-    <div className="stats-filters"><GroupSwitcher compact/><label className="field"><span>Angler</span><select value={angler} onChange={e=>setAngler(e.target.value)} data-testid="select-stats-angler"><option value="">All anglers</option>{group.data?.members.map(m=><option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select></label><label className="field"><span>Saved spot</span><select value={selectedSpotId} onChange={e=>setSpotId(e.target.value)} data-testid="select-stats-spot"><option value="">All catches</option>{savedLocations.data?.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>
-    <section className="stats-hero"><div><div className="kicker">{selectedSpotName?selectedSpotName.toUpperCase():"ALL TOGETHER, SO FAR"}</div><strong>{s?.totalCatches??0}</strong><span>fish in the logbook</span></div><div className="stats-hero-side"><div><Users/><strong>{s?.anglerCount??0}</strong><span>anglers</span></div><div><Fish/><strong>{s?.speciesCount??0}</strong><span>species</span></div></div></section>
-    <CatchTimeline anglerUserId={angler||undefined} savedLocationId={selectedSpotId||undefined}/>
-    <div className="stats-cards"><article className="metric-card"><div className="metric-icon"><Weight/></div><div className="kicker">AVERAGE WEIGHT</div><strong>{s?.measuredWeightAverageLb!=null?`${s.measuredWeightAverageLb.toFixed(1)} lb`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-ochre"><Ruler/></div><div className="kicker">AVERAGE LENGTH</div><strong>{s?.measuredLengthAverageIn!=null?`${s.measuredLengthAverageIn.toFixed(1)} in`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-rust"><Anchor/></div><div className="kicker">{selectedSpotId?"FISH AT SPOT":angler?"ANGLER’S FISH":"YOUR FISH"}</div><strong>{s?.personalCatchCount??0}</strong><span>{angler?group.data?.members.find(m=>m.userId===angler)?.displayName:"logged by you"}</span></article></div>
+    <div className="stats-filters">
+      <div className="stats-filter-stack">
+        <label className="field"><span>Angler</span><select value={selectedAngler} onChange={e=>setAngler(e.target.value)} data-testid="select-stats-angler"><option value="">All anglers</option>{group.data?.members.map(member=><option key={member.userId} value={member.userId}>{member.displayName}</option>)}</select></label>
+        <label className="field"><span>Fish species</span><select value={selectedSpeciesId} onChange={e=>setSpeciesId(e.target.value)} data-testid="select-stats-species"><option value="">All species</option>{species.data?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      </div>
+      <label className="field stats-saved-spot-filter"><span>Saved spot</span><select value={selectedSpotId} onChange={e=>setSpotId(e.target.value)} data-testid="select-stats-spot"><option value="">All catches</option>{savedLocations.data?.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+    </div>
+    <section className="stats-hero"><div><div className="kicker">{filterLabel?filterLabel.toUpperCase():"ALL TOGETHER, SO FAR"}</div><strong>{s?.totalCatches??0}</strong><span>fish in the logbook</span></div><div className="stats-hero-side"><div><Users/><strong>{s?.anglerCount??0}</strong><span>anglers</span></div><div><Fish/><strong>{s?.speciesCount??0}</strong><span>species</span></div></div></section>
+    <CatchTimeline anglerUserId={selectedAngler||undefined} savedLocationId={selectedSpotId||undefined} speciesId={selectedSpeciesId||undefined} speciesName={selectedSpeciesName}/>
+    <div className="stats-cards"><article className="metric-card"><div className="metric-icon"><Weight/></div><div className="kicker">AVERAGE WEIGHT</div><strong>{s?.measuredWeightAverageLb!=null?`${s.measuredWeightAverageLb.toFixed(1)} lb`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-ochre"><Ruler/></div><div className="kicker">AVERAGE LENGTH</div><strong>{s?.measuredLengthAverageIn!=null?`${s.measuredLengthAverageIn.toFixed(1)} in`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-rust"><Anchor/></div><div className="kicker">{selectedAngler?"ANGLER’S FISH":"YOUR FISH"}</div><strong>{s?.personalCatchCount??0}</strong><span>{selectedAngler?selectedAnglerName:"logged by you"}</span></article></div>
     <div className="record-grid"><RecordCard label="HEAVIEST CATCH" data={biggest} icon={<Weight/>}/><RecordCard label="LONGEST CATCH" data={longest} icon={<Ruler/>}/></div>
      <section className="species-section"><div className="panel-head"><div><div className="kicker">SPECIES IN THE LOG</div><h2>What’s been biting</h2></div></div><SpeciesBreakdown totals={s?.speciesTotals??[]}/></section>
   </Shell>;
@@ -387,10 +426,10 @@ function SpeciesBreakdown({totals}:{totals:Array<{speciesId:string;speciesName:s
 
 function GroupSetup() {
   const [mode,setMode]=useState<"create"|"join">("create");const [name,setName]=useState("");const [code,setCode]=useState("");const [err,setErr]=useState("");const [loc,setLoc]=useLocation();
-  const {signOut}=useClerk();const create=useCreateGroup();const join=useJoinGroup();
+  const {signOut}=useClerk();const {data:me}=useGetMe();const create=useCreateGroup();const join=useJoinGroup();
   const enterGroup=(id:string)=>{localStorage.setItem(activeGroupKey,id);queryClient.clear();setLoc("/map")};
   const submit=(e:FormEvent)=>{e.preventDefault();setErr("");if(mode==="create")create.mutate({data:{name:name.trim()}},{onSuccess:g=>enterGroup(g.id),onError:()=>setErr("Couldn’t create your group. Check the name and try again.")});else join.mutate({data:{inviteCode:code.trim()}},{onSuccess:g=>enterGroup(g.id),onError:()=>setErr("That code didn’t work. Check with the person who invited you.")})};
-  return <div className="setup-page"><header><Brand/><div className="setup-account-actions" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",justifyContent:"flex-end",flexShrink:1,minWidth:0}}><Link href="/map" className="back-link" style={{margin:0,whiteSpace:"nowrap"}}>Back to map</Link><Link href="/account" className="back-link" data-testid="link-manage-account" style={{margin:0,whiteSpace:"nowrap"}}>Manage account</Link><button type="button" className="account-link" style={{display:"inline-flex",alignItems:"center",gap:5,margin:0,whiteSpace:"nowrap"}} data-testid="button-setup-sign-out" onClick={()=>void signOut({redirectUrl:`${basePath}/sign-in`}).catch(()=>setErr("Couldn’t sign out. Please try again."))}><LogOut size={14}/> Sign out</button></div></header><div className="setup-body"><div className="setup-illustration"><div className="setup-sun"/><div className="setup-wave w1"/><div className="setup-wave w2"/><Fish size={38}/></div><div className="kicker">YOUR PEOPLE, YOUR LOGBOOK</div><h1>Make room for<br/><em>the whole crew.</em></h1><p className="setup-description">Create a private group for the people you fish with, or join one that’s already on the water.</p><div className="setup-tabs"><button className={mode==="create"?"selected":""} onClick={()=>setMode("create")} data-testid="tab-create-group"><Plus size={16}/> Create a group</button><button className={mode==="join"?"selected":""} onClick={()=>setMode("join")} data-testid="tab-join-group"><Users size={16}/> Join a group</button></div><form className="setup-form" onSubmit={submit}>{mode==="create"?<label className="field"><span>Give your crew a name</span><input minLength={2} maxLength={80} required placeholder="e.g. The Saturday Crew" value={name} onChange={e=>setName(e.target.value)} data-testid="input-group-name"/></label>:<label className="field"><span>Invite code</span><input minLength={6} maxLength={32} required placeholder="Enter your crew’s code" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} data-testid="input-invite-code"/></label>}
+  return <div className="setup-page"><header><Brand/><div className="setup-account-actions" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",justifyContent:"flex-end",flexShrink:1,minWidth:0}}><Link href={me?.groups?.length?"/groups":"/map"} className="back-link" style={{margin:0,whiteSpace:"nowrap"}}>{me?.groups?.length?"Back to your groups":"Back to the lake"}</Link><Link href="/account" className="back-link" data-testid="link-manage-account" style={{margin:0,whiteSpace:"nowrap"}}>Manage account</Link><button type="button" className="account-link" style={{display:"inline-flex",alignItems:"center",gap:5,margin:0,whiteSpace:"nowrap"}} data-testid="button-setup-sign-out" onClick={()=>void signOut({redirectUrl:`${basePath}/sign-in`}).catch(()=>setErr("Couldn’t sign out. Please try again."))}><LogOut size={14}/> Sign out</button></div></header><div className="setup-body"><div className="setup-illustration"><div className="setup-sun"/><div className="setup-wave w1"/><div className="setup-wave w2"/><Fish size={38}/></div><div className="kicker">YOUR PEOPLE, YOUR LOGBOOK</div><h1>Make room for<br/><em>the whole crew.</em></h1><p className="setup-description">Create a private group for the people you fish with, or join one that’s already on the water.</p><div className="setup-tabs"><button className={mode==="create"?"selected":""} onClick={()=>setMode("create")} data-testid="tab-create-group"><Plus size={16}/> Create a group</button><button className={mode==="join"?"selected":""} onClick={()=>setMode("join")} data-testid="tab-join-group"><Users size={16}/> Join a group</button></div><form className="setup-form" onSubmit={submit}>{mode==="create"?<label className="field"><span>Give your crew a name</span><input minLength={2} maxLength={80} required placeholder="e.g. The Saturday Crew" value={name} onChange={e=>setName(e.target.value)} data-testid="input-group-name"/></label>:<label className="field"><span>Invite code</span><input minLength={6} maxLength={32} required placeholder="Enter your crew’s code" value={code.toUpperCase()} onChange={e=>setCode(e.target.value.toUpperCase())} data-testid="input-invite-code"/></label>}
     {err&&<Notice kind="error">{err}</Notice>}<Button type="submit" disabled={create.isPending||join.isPending}>{create.isPending||join.isPending?<RefreshCw className="spin"/>:mode==="create"?<Plus size={17}/>:<ArrowRight size={17}/>} {mode==="create"?"Create my group":"Join this group"}</Button></form><div className="setup-privacy"><ShieldCheck size={17}/><span>Your logbook is private to your group. No public pins, no strangers.</span></div></div><footer>SMITH MOUNTAIN LAKE · VIRGINIA</footer></div>;
 }
 function GroupSetupGate() {const {isSignedIn,isLoaded}=useUser();if(!isLoaded)return <div className="auth-loading"><span/></div>;return isSignedIn?<><GroupMapRequirement/><GroupSetup/></>:<Redirect to="/sign-in"/>;}
@@ -436,11 +475,11 @@ function LoginPage({signup=false}:{signup?:boolean}) {
   useEffect(()=>{if(pending)sessionStorage.setItem(pendingInvitationKey,pending);else if(new URLSearchParams(window.location.search).has("invite"))sessionStorage.removeItem(pendingInvitationKey)},[pending]);
   const context=pending?`?invite=${encodeURIComponent(pending)}`:"";
   const inviteRedirect=pending?`${basePath}/group/accept?token=${encodeURIComponent(pending)}`:undefined;
-  if(isLoaded&&isSignedIn&&pending)return <Redirect to={`/group/accept?token=${encodeURIComponent(pending)}`}/>;
+  if(isLoaded&&isSignedIn)return pending?<Redirect to={`/group/accept?token=${encodeURIComponent(pending)}`}/>:<Redirect to="/groups"/>;
   return <div className="auth-page"><div className="auth-side"><Brand inverse/><div className="auth-water"><div/><span>THE STORIES ARE BETTER<br/>WHEN THEY’RE SHARED.</span></div><p>For the ones who always say<br/>“one more cast.”</p></div>
     <div className="auth-form-side"><Link href="/" className="back-link"><ArrowLeft size={16}/> Back to the lake</Link>
       <p className="invitation-auth-notice" role="status">{pending?"You have a group invitation. Sign in or create an account with the email it was sent to. Your invitation code will be filled in automatically.":"The map is private to fishing groups. After signing in, join a group or create your own to view catches and saved locations."}</p>
-      {signup?<SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in${context}`} forceRedirectUrl={inviteRedirect}/>:<SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up${context}`} forceRedirectUrl={inviteRedirect}/>}
+      {signup?<SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in${context}`} forceRedirectUrl={inviteRedirect??`${basePath}/groups`}/>:<SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up${context}`} forceRedirectUrl={inviteRedirect??`${basePath}/groups`}/>}
     </div>
   </div>;
 }
@@ -449,6 +488,7 @@ function AppRoutes() {
   return <RoutedErrorBoundary><Switch>
     <Route path="/sign-in/*?" component={()=> <LoginPage/>}/><Route path="/sign-up/*?" component={()=> <LoginPage signup/>}/>
     <Route path="/" component={Landing}/>
+    <Route path="/groups" component={()=> <GroupSelectionPage/>}/>
     <Route path="/group/setup" component={()=> <GroupSetupGate/>}/>
     <Route path="/group/accept" component={AcceptInvitationPage}/>
     <Route path="/account-deleted" component={()=><div className="account-deleted-page"><Brand/><section className="settings-card"><div className="kicker">ACCOUNT DELETION</div><h1>Your account deletion is underway</h1><p>Your fishing records and memberships have been removed. Photo and sign-in cleanup finishes automatically, with retries if a service is temporarily unavailable.</p><p>A final photo cleanup runs after any existing upload links expire. You do not need to keep this page open.</p><Button href="/">Back to The Next Season Fishing</Button></section></div>}/>

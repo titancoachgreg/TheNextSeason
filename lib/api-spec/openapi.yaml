@@ -729,6 +729,9 @@ paths:
           name: anglerUserId
           schema: { type: string }
         - in: query
+          name: speciesId
+          schema: { type: string, format: uuid }
+        - in: query
           name: savedLocationId
           schema: { type: string, format: uuid }
         - in: query
@@ -760,6 +763,12 @@ paths:
           required: false
           schema:
             type: string
+        - in: query
+          name: speciesId
+          required: false
+          schema:
+            type: string
+            format: uuid
         - in: query
           name: savedLocationId
           required: false

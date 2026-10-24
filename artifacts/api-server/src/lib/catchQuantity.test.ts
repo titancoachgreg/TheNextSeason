@@ -197,10 +197,25 @@ test("batch fish counts save once and count correctly through history and stats"
   };
   assert.equal(spotSummary.totalCatches, savedSpotFish);
   assert.equal(spotSummary.personalCatchCount, savedSpotFish);
+  const speciesSummary = await (await request(`/stats/summary?speciesId=${speciesId}`)).json() as {
+    totalCatches: number; speciesCount: number; personalCatchCount: number;
+  };
+  assert.equal(speciesSummary.totalCatches, bassFish);
+  assert.equal(speciesSummary.speciesCount, 1);
+  assert.equal(speciesSummary.personalCatchCount, bassFish);
+  const combinedFiltersSummary = await (await request(`/stats/summary?anglerUserId=${encodeURIComponent(userId)}&speciesId=${speciesId}&savedLocationId=${savedLocationId}`)).json() as {
+    totalCatches: number; personalCatchCount: number;
+  };
+  assert.equal(combinedFiltersSummary.totalCatches, savedSpotFish);
+  assert.equal(combinedFiltersSummary.personalCatchCount, savedSpotFish);
   const spotTimeline = await (await request(`/stats/timeline?period=all&timeZone=UTC&savedLocationId=${savedLocationId}`)).json() as {
     points: Array<{ count: number }>;
   };
   assert.equal(spotTimeline.points.reduce((sum, point) => sum + point.count, 0), savedSpotFish);
+  const speciesTimeline = await (await request(`/stats/timeline?period=all&timeZone=UTC&speciesId=${speciesId}`)).json() as {
+    points: Array<{ count: number }>;
+  };
+  assert.equal(speciesTimeline.points.reduce((sum, point) => sum + point.count, 0), bassFish);
   const anglerAndSpotSummary = await (await request(`/stats/summary?anglerUserId=${encodeURIComponent(otherAnglerUserId)}&savedLocationId=${savedLocationId}`)).json() as {
     totalCatches: number;
   };

@@ -10,7 +10,13 @@ export type ListCatchesParams = {
 speciesId?: string;
 anglerUserId?: string;
 savedLocationId?: string;
+/**
+ * Inclusive lower timestamp bound; applies to returned catches and both totals.
+ */
 from?: Date;
+/**
+ * Inclusive upper timestamp bound; applies to returned catches and both totals.
+ */
 to?: Date;
 /**
  * @minimum 1

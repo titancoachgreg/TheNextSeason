@@ -806,7 +806,13 @@ export type ListCatchesParams = {
 speciesId?: string;
 anglerUserId?: string;
 savedLocationId?: string;
+/**
+ * Inclusive lower timestamp bound; applies to returned catches and both totals.
+ */
 from?: string;
+/**
+ * Inclusive upper timestamp bound; applies to returned catches and both totals.
+ */
 to?: string;
 /**
  * @minimum 1
@@ -821,6 +827,7 @@ offset?: number;
 
 export type GetCatchTimelineParams = {
 anglerUserId?: string;
+speciesId?: string;
 savedLocationId?: string;
 /**
  * @maxLength 64
@@ -841,6 +848,7 @@ export const GetCatchTimelinePeriod = {
 
 export type GetSummaryParams = {
 anglerUserId?: string;
+speciesId?: string;
 savedLocationId?: string;
 };
 

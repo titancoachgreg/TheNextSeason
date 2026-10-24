@@ -22,7 +22,7 @@ router.get("/stats/timeline", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Select a group you belong to." });
     return;
   }
-  const { anglerUserId, savedLocationId, period = "all" } = parsed.data;
+  const { anglerUserId, savedLocationId, speciesId, period = "all" } = parsed.data;
   if (anglerUserId) {
     const [member] = await db.select({ id: fishingGroupMembersTable.id }).from(fishingGroupMembersTable)
       .where(and(eq(fishingGroupMembersTable.groupId, context.group.id), eq(fishingGroupMembersTable.userId, anglerUserId))).limit(1);
@@ -45,7 +45,8 @@ router.get("/stats/timeline", async (req, res): Promise<void> => {
   }
   const filters = and(eq(fishingCatchesTable.groupId, context.group.id),
     anglerUserId ? eq(fishingCatchesTable.anglerUserId, anglerUserId) : undefined,
-    savedLocationId ? eq(fishingCatchesTable.savedLocationId, savedLocationId) : undefined)!;
+    savedLocationId ? eq(fishingCatchesTable.savedLocationId, savedLocationId) : undefined,
+    speciesId ? eq(fishingCatchesTable.speciesId, speciesId) : undefined)!;
   const bounds = await db.execute<{ today: string; earliest: string | null; latest: string | null }>(sql`
     select to_char(current_timestamp at time zone ${timeZone}, 'YYYY-MM-DD') as today,
       to_char(min(${fishingCatchesTable.caughtAt}) at time zone ${timeZone}, 'YYYY-MM-DD') as earliest,
@@ -94,6 +95,7 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
   }
   const anglerUserId = params.data.anglerUserId;
   const savedLocationId = params.data.savedLocationId;
+  const speciesId = params.data.speciesId;
   if (anglerUserId) {
     const [member] = await db.select({ id: fishingGroupMembersTable.id }).from(fishingGroupMembersTable)
       .where(and(eq(fishingGroupMembersTable.groupId, context.group.id), eq(fishingGroupMembersTable.userId, anglerUserId))).limit(1);
@@ -105,6 +107,7 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
   const filters = [eq(fishingCatchesTable.groupId, context.group.id)];
   if (anglerUserId) filters.push(eq(fishingCatchesTable.anglerUserId, anglerUserId));
   if (savedLocationId) filters.push(eq(fishingCatchesTable.savedLocationId, savedLocationId));
+  if (speciesId) filters.push(eq(fishingCatchesTable.speciesId, speciesId));
 
   const [aggregate] = await db
     .select({

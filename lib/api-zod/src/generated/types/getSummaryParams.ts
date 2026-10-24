@@ -8,5 +8,6 @@
 
 export type GetSummaryParams = {
 anglerUserId?: string;
+speciesId?: string;
 savedLocationId?: string;
 };
