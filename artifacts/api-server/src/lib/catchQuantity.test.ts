@@ -93,6 +93,8 @@ test("batch fish counts save once and count correctly through history and stats"
   assert.equal(history.total, 1);
   assert.equal(history.catches.length, 1);
   assert.equal(history.catches[0].quantity, 5);
+  const anglerFiltered = await (await request(`/catches?anglerUserId=${encodeURIComponent(userId)}`)).json() as { catches: Array<{ id: string }> };
+  assert.deepEqual(anglerFiltered.catches.map(catchRecord => catchRecord.id), [batch.id]);
 
   const summary = await (await request("/stats/summary")).json() as { totalCatches: number; personalCatchCount: number };
   assert.equal(summary.totalCatches, 5);
