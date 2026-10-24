@@ -14,9 +14,10 @@ import {
   useGetCatch, useUpdateCatch, useDeleteCatch, useGetSummary, useRequestUploadUrl, useRemoveGroupMember,
 } from "@workspace/api-client-react";
 import { Route, Switch, Link, Redirect, useLocation, Router as WouterRouter } from "wouter";
+import { CircleMarker, MapContainer, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import {
   Anchor, ArrowDown, ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight,
-  CircleHelp, Compass, Copy, Fish, Gauge, History, ImagePlus, LogOut, MapPin, Menu,
+  CircleHelp, Compass, Copy, Expand, Fish, Gauge, History, ImagePlus, LogOut, MapPin, Menu,
   Plus, RefreshCw, Settings, Share2, ShieldCheck, SlidersHorizontal, Sparkles, Users,
   Weight, X, Ruler, Waves, CalendarDays, Crosshair, Trash2, Pencil, Search, Camera,
 } from "lucide-react";
@@ -121,21 +122,28 @@ function HomeMap() {
     <div className="tip-strip"><Sparkles size={18}/><span><strong>Every catch makes the map better.</strong> Log your first one and start building your crew’s lake story.</span><Button variant="quiet" href="/catch/new">Log a catch <ArrowRight size={15}/></Button></div>
   </Shell>;
 }
-function MapSurface({catches,compact=false,onPick}:{catches:CatchRecord[];compact?:boolean;onPick?:(lat:number,lng:number)=>void}) {
-  const center={lat:37.073,lng:-79.604}, z=11;
-  const world=(lat:number,lng:number)=>{const n=2**z;return {x:(lng+180)/360*n*256,y:(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n*256}};
-  const cp=world(center.lat,center.lng);
-  const width=compact?660:1200,height=compact?340:580, scale=compact?.75:1;
-  const originX=cp.x-width/(2*scale),originY=cp.y-height/(2*scale);
-  const tiles=[] as {key:string;x:number;y:number;url:string}[];
-  for(let x=Math.floor(originX/256);x<Math.floor((originX+width/scale)/256)+1;x++)for(let y=Math.floor(originY/256);y<Math.floor((originY+height/scale)/256)+1;y++)tiles.push({key:`${x}-${y}`,x:x*256-originX,y:y*256-originY,url:`https://tile.openstreetmap.org/${z}/${(x%2**z+2**z)%2**z}/${y}.png`});
-  const position=(lat:number,lng:number)=>{const p=world(lat,lng);return {left:(p.x-originX)*scale,top:(p.y-originY)*scale}};
-  return <div className={`map-surface ${compact?"map-compact":""}`} onClick={e=>{if(!onPick)return;const r=e.currentTarget.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;const wx=originX+x/scale,wy=originY+y/scale;const n=2**z;const lng=wx/(n*256)*360-180;const q=Math.PI-2*Math.PI*wy/(n*256);const lat=180/Math.PI*Math.atan(0.5*(Math.exp(q)-Math.exp(-q)));onPick(lat,lng)}} role={onPick?"button":undefined} aria-label={onPick?"Tap map to mark catch location":"Smith Mountain Lake catch map"} data-testid="map-canvas">
-    {tiles.map(t=><img className="map-tile" key={t.key} src={t.url} alt="" draggable="false" style={{left:t.x*scale,top:t.y*scale,width:256*scale,height:256*scale}} loading="lazy"/>)}
-    {catches.map((c,i)=>c.latitude!=null&&c.longitude!=null?<Link key={c.id} href={`/catch/${c.id}`} className="catch-pin" title={`${c.speciesName} · ${c.anglerName}`} style={{...position(c.latitude,c.longitude),animationDelay:`${i*35}ms`}} data-testid={`map-catch-${c.id}`}><Fish size={compact?12:15}/></Link>:null)}
-    <div className="map-label map-label-one">Hales Ford Bridge</div><div className="map-label map-label-two">Smith Mountain</div>
-    {onPick&&<div className="map-prompt"><Crosshair size={15}/> Tap the map to place your catch</div>}
-    <div className="map-attribution">© OpenStreetMap contributors</div>
+type MapPin = {lat:number;lng:number};
+function MapClickHandler({onPick}:{onPick:(lat:number,lng:number)=>void}) {
+  useMapEvents({click:event=>onPick(event.latlng.lat,event.latlng.lng)});
+  return null;
+}
+function MapFocus({selectedPin}:{selectedPin?:MapPin}) {
+  const map=useMap();
+  const lat=selectedPin?.lat??null,lng=selectedPin?.lng??null;
+  useEffect(()=>{if(lat!=null&&lng!=null)map.flyTo([lat,lng],Math.max(map.getZoom(),13),{duration:.45})},[map,lat,lng]);
+  return null;
+}
+function MapSurface({catches,compact=false,onPick,selectedPin}:{catches:CatchRecord[];compact?:boolean;onPick?:(lat:number,lng:number)=>void;selectedPin?:MapPin}) {
+  const center:[number,number]=selectedPin?[selectedPin.lat,selectedPin.lng]:[37.073,-79.604];
+  return <div className={`map-surface ${compact?"map-compact":""}`} aria-label={onPick?"Map to choose a catch location":"Smith Mountain Lake catch map"} data-testid="map-canvas">
+    <MapContainer center={center} zoom={selectedPin?13:11} scrollWheelZoom className="map-leaflet">
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+      <MapFocus selectedPin={selectedPin}/>
+      {onPick&&<MapClickHandler onPick={onPick}/>}
+      {catches.map(c=>c.latitude!=null&&c.longitude!=null?<CircleMarker key={c.id} center={[c.latitude,c.longitude]} radius={8} pathOptions={{color:"#fffdf7",weight:3,fillColor:"#176b70",fillOpacity:1}} data-testid={`map-catch-${c.id}`}><Popup><strong>{c.speciesName}</strong><br/>{c.anglerName}<br/><a href={`${basePath}/catch/${c.id}`}>View catch</a></Popup></CircleMarker>:null)}
+      {selectedPin&&<CircleMarker center={[selectedPin.lat,selectedPin.lng]} radius={11} pathOptions={{color:"#fffdf7",weight:3,fillColor:"#d28b42",fillOpacity:1}}><Popup>Selected catch location</Popup></CircleMarker>}
+    </MapContainer>
+    {onPick&&<div className="map-prompt"><Crosshair size={15}/> Tap to place a pin · drag to explore</div>}
   </div>;
 }
 function EmptyCatches() {return <div className="empty-inline"><div className="empty-icon"><Fish/></div><div><h3>Nothing logged yet</h3><p>The best stories start with a first catch.</p></div><Button href="/catch/new"><Plus size={16}/> Log first catch</Button></div>;}
@@ -152,9 +160,10 @@ function MapPage() {
 
 function CatchForm({initial,onSave,saveLabel,loading}:{initial?:CatchDraft;onSave:(draft:CatchDraft)=>void;saveLabel:string;loading:boolean}) {
   const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});const [draft,setDraft]=useState<CatchDraft>(()=>initial??(JSON.parse(localStorage.getItem(draftKey)||"null")||blankDraft));
-  const [uploading,setUploading]=useState(false);const [photoError,setPhotoError]=useState("");const requestUpload=useRequestUploadUrl();
+  const [uploading,setUploading]=useState(false);const [photoError,setPhotoError]=useState("");const [mapExpanded,setMapExpanded]=useState(false);const requestUpload=useRequestUploadUrl();
   useEffect(()=>{if(!initial)localStorage.setItem(draftKey,JSON.stringify(draft))},[draft,initial]);
   const set=(key:keyof CatchDraft,value:string|boolean)=>setDraft(d=>({...d,[key]:value}));
+  const selectedPin=draft.latitude&&draft.longitude?{lat:Number(draft.latitude),lng:Number(draft.longitude)}:undefined;
   const onFile=async(file?:File)=>{if(!file)return;setPhotoError("");if(file.size>10485760){setPhotoError("Choose a photo under 10 MB.");return;}if(!["image/jpeg","image/png","image/webp","image/heic"].includes(file.type)){setPhotoError("Use a JPEG, PNG, WebP, or HEIC photo.");return;}setUploading(true);try{const response=await requestUpload.mutateAsync({data:{name:file.name,size:file.size,contentType:file.type as "image/jpeg"|"image/png"|"image/webp"|"image/heic"}});const put=await fetch(response.uploadURL,{method:"PUT",headers:{"Content-Type":file.type},body:file});if(!put.ok)throw new Error("Upload didn’t finish");set("photoPath",response.objectPath)}catch{setPhotoError("Photo upload failed. Try again when you have signal.");}finally{setUploading(false)}};
   const submit=(e:FormEvent)=>{e.preventDefault();if(!draft.speciesId)return;onSave(draft)};
   return <form className="catch-form" onSubmit={submit}>
@@ -165,8 +174,13 @@ function CatchForm({initial,onSave,saveLabel,loading}:{initial?:CatchDraft;onSav
       <label className="release-toggle"><input type="checkbox" checked={draft.catchAndRelease} onChange={e=>set("catchAndRelease",e.target.checked)}/><span className="toggle-visual"/><span><strong>Catch & release</strong><small>Returned safely to the lake</small></span></label>
     </div>
     <div className="form-section"><div className="form-section-head"><span className="form-step">02</span><div><h2>Where it happened</h2><p>Drop a pin if you remember the spot.</p></div></div>
-      <MapSurface catches={[]} onPick={(lat,lng)=>{set("latitude",lat.toFixed(6));set("longitude",lng.toFixed(6))}}/>
-      <div className="coordinates-row"><MapPin size={16}/>{draft.latitude&&draft.longitude?<><span>{Number(draft.latitude).toFixed(4)}°, {Number(draft.longitude).toFixed(4)}°</span><button type="button" onClick={()=>{set("latitude","");set("longitude","")}}>Clear pin</button></>:<span>No spot marked yet</span>}</div>
+      <MapSurface catches={[]} selectedPin={selectedPin} onPick={(lat,lng)=>{set("latitude",lat.toFixed(6));set("longitude",lng.toFixed(6))}}/>
+      <div className="coordinates-row"><MapPin size={16}/>{selectedPin?<><span>{selectedPin.lat.toFixed(4)}°, {selectedPin.lng.toFixed(4)}°</span><button type="button" onClick={()=>{set("latitude","");set("longitude","")}}>Clear pin</button></>:<span>No spot marked yet</span>}<button type="button" className="map-open-button" onClick={()=>setMapExpanded(true)} data-testid="button-open-map"><Expand size={14}/> Open map</button></div>
+      {mapExpanded&&<div className="map-dialog-backdrop"><section className="map-dialog" role="dialog" aria-modal="true" aria-labelledby="map-dialog-title">
+        <header className="map-dialog-header"><div><div className="kicker">SMITH MOUNTAIN LAKE</div><h2 id="map-dialog-title">Choose your spot</h2></div><button type="button" className="map-dialog-close" onClick={()=>setMapExpanded(false)} aria-label="Close map"><X size={20}/></button></header>
+        <MapSurface catches={[]} selectedPin={selectedPin} onPick={(lat,lng)=>{set("latitude",lat.toFixed(6));set("longitude",lng.toFixed(6))}}/>
+        <footer className="map-dialog-footer"><span>{selectedPin?`${selectedPin.lat.toFixed(4)}°, ${selectedPin.lng.toFixed(4)}°`:"Tap the map to place a pin, then drag or zoom to explore."}</span><button type="button" className="map-use-button" onClick={()=>setMapExpanded(false)}>{selectedPin?"Use this spot":"Done"}</button></footer>
+      </section></div>}
     </div>
     <div className="form-section"><div className="form-section-head"><span className="form-step">03</span><div><h2>The details</h2><p>The little things make the story.</p></div></div>
       <div className="field-grid"><label className="field"><span>Bait or lure</span><input maxLength={160} placeholder="e.g. green pumpkin jig" value={draft.baitOrLure} onChange={e=>set("baitOrLure",e.target.value)} data-testid="input-bait"/></label><label className="field"><span>Technique</span><input maxLength={160} placeholder="e.g. slow-rolled near points" value={draft.technique} onChange={e=>set("technique",e.target.value)} data-testid="input-technique"/></label></div>
