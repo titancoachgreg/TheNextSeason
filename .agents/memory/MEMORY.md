@@ -7,3 +7,4 @@
 - [Calendar dates and catch times](time-zone-calendar-dates.md) — date-only keys must stay strings; historical catch timestamps cannot safely be shifted in bulk.
 - [Map access and icons](map-access-and-icons.md) — explain group membership requirements; five saved-location icons, but catch markers are always fish.
 - [OpenAPI nested response shapes](openapi-nested-response-shapes.md) — keep fields aligned within their item schema; codegen can otherwise put them at the wrong response level without failing.
+- [Photo cleanup safety](photo-cleanup-safety.md) — late signed uploads can recreate deleted bytes; preserve surviving references and keep account deletion policy separate.

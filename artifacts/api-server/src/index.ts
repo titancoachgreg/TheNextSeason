@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startAccountDeletionWorker } from "./lib/accountDeletion";
+import { startPhotoCleanupWorker } from "./lib/photoCleanup";
 
 const rawPort = process.env["PORT"];
 
@@ -24,4 +25,5 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   startAccountDeletionWorker();
+  startPhotoCleanupWorker();
 });

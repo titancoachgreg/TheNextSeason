@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test src/lib/*.test.ts",
     "test:invitations": "tsx --test src/routes/groupInvitations.test.ts",
-    "test:workspace": "tsx --test src/routes/workspace.test.ts"
+    "test:workspace": "tsx --test src/routes/workspace.test.ts",
+    "test:photo-cleanup": "tsx --test src/lib/photoCleanup.test.ts",
+    "test:photo-cleanup:storage": "PHOTO_CLEANUP_LIVE_STORAGE=1 tsx --test src/lib/photoCleanup.test.ts"
   },
   "dependencies": {
     "@clerk/express": "^2.1.82",

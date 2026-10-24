@@ -23,6 +23,7 @@ import { getCatchForGroup } from "../lib/catchData";
 import { ensureFishingUser, findUserGroup, getSignedInUserId } from "../lib/fishingContext";
 import { gramsToPounds, inchesToMillimeters, millimetersToInches, poundsToGrams, validCoordinatePair } from "../lib/measurements";
 import { requireAuth } from "../middlewares/requireAuth";
+import { PhotoUnavailableError, preparePhotoAttachment, queuePhotoCleanup } from "../lib/photoCleanup";
 
 const router: IRouter = Router();
 router.use(requireAuth);
@@ -154,7 +155,11 @@ router.post("/catches", async (req, res): Promise<void> => {
     return;
   }
 
-  const [saved] = await db
+  let saved: { id: string } | undefined;
+  try {
+    [saved] = await db.transaction(async tx => {
+      await preparePhotoAttachment(tx, body.photoPath, context.group.id);
+      return tx
     .insert(fishingCatchesTable)
     .values({
       groupId: context.group.id,
@@ -175,6 +180,12 @@ router.post("/catches", async (req, res): Promise<void> => {
       createdByUserId: userId,
     })
     .returning({ id: fishingCatchesTable.id });
+    });
+  } catch (error) {
+    if (!(error instanceof PhotoUnavailableError)) throw error;
+    res.status(400).json({ error: error.message });
+    return;
+  }
   const record = saved ? await getCatchForGroup(context.group.id, saved.id) : null;
   if (!record) {
     res.status(500).json({ error: "Could not read the saved catch" });
@@ -282,10 +293,22 @@ router.patch("/catches/:catchId", async (req, res): Promise<void> => {
   if (hasField(body, "notes") && body.notes !== undefined) update.notes = body.notes;
   if (hasField(body, "catchAndRelease") && body.catchAndRelease !== undefined) update.catchAndRelease = body.catchAndRelease;
   if (hasField(body, "photoPath") && body.photoPath !== undefined) update.photoPath = body.photoPath;
-  await db
-    .update(fishingCatchesTable)
-    .set(update)
-    .where(eq(fishingCatchesTable.id, existing.id));
+  try {
+    await db.transaction(async tx => {
+      if (update.photoPath !== undefined) await preparePhotoAttachment(tx, update.photoPath, context.group.id);
+      const [current] = await tx.select({ photoPath: fishingCatchesTable.photoPath }).from(fishingCatchesTable)
+        .where(eq(fishingCatchesTable.id, existing.id)).for("update");
+      if (!current) return;
+      await tx.update(fishingCatchesTable).set(update).where(eq(fishingCatchesTable.id, existing.id));
+      if (update.photoPath !== undefined && current.photoPath !== update.photoPath) {
+        await queuePhotoCleanup(tx, context.group.id, [current.photoPath]);
+      }
+    });
+  } catch (error) {
+    if (!(error instanceof PhotoUnavailableError)) throw error;
+    res.status(400).json({ error: error.message });
+    return;
+  }
 
   const record = await getCatchForGroup(context.group.id, existing.id);
   if (!record) {
@@ -320,7 +343,12 @@ router.delete("/catches/:catchId", async (req, res): Promise<void> => {
     res.status(403).json({ error: "You can only delete catches you recorded" });
     return;
   }
-  await db.delete(fishingCatchesTable).where(eq(fishingCatchesTable.id, existing.id));
+  await db.transaction(async tx => {
+    const removed = await tx.delete(fishingCatchesTable).where(and(
+      eq(fishingCatchesTable.id, existing.id), eq(fishingCatchesTable.groupId, context.group.id),
+    )).returning({ photoPath: fishingCatchesTable.photoPath });
+    await queuePhotoCleanup(tx, context.group.id, removed.map(row => row.photoPath));
+  });
   res.status(204).end();
 });
 

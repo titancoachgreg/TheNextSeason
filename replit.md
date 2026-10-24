@@ -9,6 +9,8 @@ A private, mobile-first fishing logbook for groups sharing catches and fishing l
 - `pnpm --filter @workspace/smith-mountain-fishing run typecheck` — check the frontend.
 - `pnpm --filter @workspace/api-server run typecheck` — check the API.
 - `pnpm --filter @workspace/api-server run test` — run measurement and coordinate validation tests.
+- `pnpm --filter @workspace/api-server run test:photo-cleanup` — verify durable photo cleanup with isolated storage fixtures.
+- `pnpm --filter @workspace/api-server run test:photo-cleanup:storage` — verify cleanup with tiny real uploads in random test-only namespaces; removes those fixtures afterward.
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API types after editing `lib/api-spec/openapi.yaml`.
 - `pnpm --filter @workspace/db run push` — apply schema changes to the development database.
 - Replit provisions `DATABASE_URL`, Clerk credentials, and App Storage configuration; keep their values in managed secrets.
@@ -35,6 +37,7 @@ A private, mobile-first fishing logbook for groups sharing catches and fishing l
 - Server requests derive identity from Clerk and scope group records on the server; the browser cannot select another group's data by changing a request parameter.
 - Measurements are persisted in grams and millimeters and converted at the API boundary.
 - A photo path is only served when a catch in the viewer's group references it; uploaded image bytes are not stored in PostgreSQL.
+- Catch deletion, photo replacement/removal, and group deletion queue photo cleanup atomically with their database changes. The API worker retries storage failures with backoff, preserves all surviving catch references, and rescans deleted-group uploads after signed upload URLs expire.
 - The initial account model supports one group membership per user to keep the MVP's group selection unambiguous.
 
 ## Product

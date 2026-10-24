@@ -6,6 +6,7 @@ import { db, fishingCatchesTable, fishingGroupMembersTable } from "@workspace/db
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { findUserGroup, getSignedInUserId } from "../lib/fishingContext";
 import { requireAuth } from "../middlewares/requireAuth";
+import { isGroupPhoto, lockPhoto, queuePhotoCleanup } from "../lib/photoCleanup";
 
 const router: IRouter = Router();
 const objectStorage = new ObjectStorageService();
@@ -84,8 +85,7 @@ router.delete("/storage/uploads", async (req, res): Promise<void> => {
     }
   } else {
     const newUploadPrefix = `/objects/uploads/${context.group.id}/${userId}/`;
-    const legacyUploadPattern = /^\/objects\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!objectPath.startsWith(newUploadPrefix) && !legacyUploadPattern.test(objectPath)) {
+    if (!objectPath.startsWith(newUploadPrefix) || !isGroupPhoto(objectPath, context.group.id)) {
       res.status(403).json({ error: "You can only remove photos you uploaded" });
       return;
     }
@@ -100,34 +100,25 @@ router.delete("/storage/uploads", async (req, res): Promise<void> => {
     }
   }
 
-  if (catchToUpdate) {
-    await db
-      .update(fishingCatchesTable)
-      .set({ photoPath: null, updatedAt: new Date() })
-      .where(eq(fishingCatchesTable.id, catchToUpdate.id));
-  }
-
-  const [remainingReference] = catchToUpdate
-    ? await db
-        .select({ id: fishingCatchesTable.id })
-        .from(fishingCatchesTable)
-        .where(eq(fishingCatchesTable.photoPath, objectPath))
-        .limit(1)
-    : [];
-  if (!remainingReference) {
-    try {
-      await objectStorage.deleteObjectEntityFile(objectPath);
-    } catch (error) {
-      if (!(error instanceof ObjectNotFoundError)) {
-        if (catchToUpdate) {
-          req.log.warn({ err: error, catchId: catchToUpdate.id }, "Photo detached but object cleanup failed");
-        } else {
-          req.log.error({ err: error }, "Error deleting uncommitted catch photo");
-          res.status(500).json({ error: "Failed to remove photo" });
-          return;
-        }
-      }
+  const status = await db.transaction(async tx => {
+    await lockPhoto(tx, objectPath);
+    if (catchToUpdate) {
+      const removed = await tx.update(fishingCatchesTable)
+        .set({ photoPath: null, updatedAt: new Date() })
+        .where(and(eq(fishingCatchesTable.id, catchToUpdate.id), eq(fishingCatchesTable.photoPath, objectPath)))
+        .returning({ id: fishingCatchesTable.id });
+      if (!removed.length) return 404;
+    } else {
+      const [reference] = await tx.select({ id: fishingCatchesTable.id }).from(fishingCatchesTable)
+        .where(eq(fishingCatchesTable.photoPath, objectPath)).limit(1);
+      if (reference) return 409;
     }
+    await queuePhotoCleanup(tx, context.group.id, [objectPath]);
+    return 204;
+  });
+  if (status !== 204) {
+    res.status(status).json({ error: status === 409 ? "Photo is already attached to a catch" : "Photo not found" });
+    return;
   }
 
   res.status(204).end();

@@ -26,3 +26,4 @@ export * from "./catches";
 export * from "./group-invitations";
 export * from "./saved-locations";
 export * from "./account-deletions";
+export * from "./photo-cleanups";

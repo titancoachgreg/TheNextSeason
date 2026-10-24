@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { Router, type IRouter } from "express";
+import { queueGroupPhotoCleanup, queuePhotoCleanup } from "../lib/photoCleanup";
 import groupInvitationsRouter from "./groupInvitations";
 import groupBackupRouter from "./groupBackup";
 import {
@@ -251,7 +252,10 @@ router.delete("/groups/current", async (req, res): Promise<void> => {
     if (group.ownerUserId !== userId || membership?.role !== "owner") return 403;
     if (parsed.data.confirmationName !== group.name) return 400;
     // Catches reference trips, so remove them before trips. No user accounts are deleted.
-    await tx.delete(fishingCatchesTable).where(eq(fishingCatchesTable.groupId, group.id));
+    const removed = await tx.delete(fishingCatchesTable).where(eq(fishingCatchesTable.groupId, group.id))
+      .returning({ photoPath: fishingCatchesTable.photoPath });
+    await queuePhotoCleanup(tx, group.id, removed.map(row => row.photoPath));
+    await queueGroupPhotoCleanup(tx, group.id);
     await tx.delete(fishingTripsTable).where(eq(fishingTripsTable.groupId, group.id));
     await tx.delete(fishingSavedLocationsTable).where(eq(fishingSavedLocationsTable.groupId, group.id));
     await tx.delete(fishingGroupInvitationsTable).where(eq(fishingGroupInvitationsTable.groupId, group.id));
