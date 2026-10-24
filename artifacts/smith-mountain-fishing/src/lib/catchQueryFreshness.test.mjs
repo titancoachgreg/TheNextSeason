@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { savedSpotCatchRefreshOptions } from "./catchQueryInvalidation.ts";
 
 // Query observers disable interval timers in Node unless the runtime looks browser-like.
 globalThis.window = {};
+const { savedSpotCatchRefreshOptions } = await import("./catchQueryInvalidation.ts");
 const { QueryClient, QueryObserver } = await import("@tanstack/react-query");
 
 function waitForData(observer, predicate, message) {

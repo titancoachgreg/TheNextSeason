@@ -9,4 +9,4 @@
 - [OpenAPI nested response shapes](openapi-nested-response-shapes.md) — keep fields aligned within their item schema; codegen can otherwise put them at the wrong response level without failing.
 - [Photo cleanup safety](photo-cleanup-safety.md) — late signed uploads can recreate deleted bytes; preserve surviving references and keep account deletion policy separate.
 - [Account cleanup operations](account-cleanup-operations.md) — trusted-shell maintenance and operator-mailbox alerts; group admins are not infrastructure operators.
-- [Node test imports](node-test-imports.md) — keep Node-native tests independent of workspace TypeScript modules with extensionless imports.
+- [Node test imports](node-test-imports.md) — use a TypeScript-aware Node test runner when tests need the generated API client.
