@@ -91,6 +91,36 @@ function request(path: string, method = "GET", body?: object, actor = userId) {
   });
 }
 
+test("catch creation and editing reject malformed dates and accept timezone offsets", async () => {
+  const common = { speciesId, anglerUserId: userId };
+  const invalidValues = ["not-a-date", "2024-02-30T12:00:00Z", "2024-01-01T12:00:00"];
+
+  for (const caughtAt of invalidValues) {
+    const response = await request("/catches", "POST", { ...common, caughtAt });
+    assert.equal(response.status, 400, `create should reject ${caughtAt}`);
+    assert.match((await response.json() as { error: string }).error, /caughtAt.*RFC 3339/i);
+  }
+
+  const createdAt = "2025-07-02T23:45:00-04:00";
+  const createResponse = await request("/catches", "POST", { ...common, caughtAt: createdAt });
+  assert.equal(createResponse.status, 201, await createResponse.clone().text());
+  const created = await createResponse.json() as { id: string; caughtAt: string };
+  assert.equal(new Date(created.caughtAt).toISOString(), new Date(createdAt).toISOString());
+
+  for (const caughtAt of invalidValues) {
+    const response = await request(`/catches/${created.id}`, "PATCH", { caughtAt });
+    assert.equal(response.status, 400, `update should reject ${caughtAt}`);
+    assert.match((await response.json() as { error: string }).error, /caughtAt.*RFC 3339/i);
+  }
+
+  const updatedAt = "2025-07-03T08:15:00+02:30";
+  const updateResponse = await request(`/catches/${created.id}`, "PATCH", { caughtAt: updatedAt });
+  assert.equal(updateResponse.status, 200, await updateResponse.clone().text());
+  const updated = await updateResponse.json() as { caughtAt: string };
+  assert.equal(new Date(updated.caughtAt).toISOString(), new Date(updatedAt).toISOString());
+  await db.delete(catches).where(eq(catches.id, created.id));
+});
+
 test("batch fish counts save once and count correctly through history and stats", async () => {
   const caughtAt = new Date().toISOString();
   const common = {

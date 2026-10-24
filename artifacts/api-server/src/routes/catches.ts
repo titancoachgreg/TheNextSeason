@@ -33,12 +33,12 @@ const router: IRouter = Router();
 router.use(requireAuth);
 
 router.get("/catches", async (req, res): Promise<void> => {
-  const from = parseCatchHistoryBound(req.query.from, "from");
+  const from = parseCatchTimestamp(req.query.from, "from");
   if (from.error) {
     res.status(400).json({ error: from.error });
     return;
   }
-  const to = parseCatchHistoryBound(req.query.to, "to");
+  const to = parseCatchTimestamp(req.query.to, "to");
   if (to.error) {
     res.status(400).json({ error: to.error });
     return;
@@ -149,6 +149,11 @@ router.get("/catches", async (req, res): Promise<void> => {
 });
 
 router.post("/catches", async (req, res): Promise<void> => {
+  const caughtAt = parseCatchTimestamp(req.body?.caughtAt, "caughtAt");
+  if (caughtAt.error) {
+    res.status(400).json({ error: caughtAt.error });
+    return;
+  }
   const parsed = CreateCatchBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -166,6 +171,11 @@ router.post("/catches", async (req, res): Promise<void> => {
     return;
   }
   const body = parsed.data;
+  if (!caughtAt.date) {
+    res.status(400).json({ error: "Invalid 'caughtAt' timestamp. Use an RFC 3339 date-time with a valid date and time." });
+    return;
+  }
+  const caughtAtDate = caughtAt.date;
   if ((body.quantity ?? 1) > 1 && [body.weightLb, body.lengthIn, body.girthIn].some(value => value != null)) {
     res.status(400).json({ error: "For multiple fish, leave individual measurements blank or log each measured fish separately." });
     return;
@@ -202,7 +212,7 @@ router.post("/catches", async (req, res): Promise<void> => {
       speciesId: body.speciesId,
       quantity: body.quantity ?? 1,
       anglerUserId: body.anglerUserId,
-      caughtAt: toDate(body.caughtAt),
+      caughtAt: caughtAtDate,
       latitude: body.latitude ?? null,
       longitude: body.longitude ?? null,
       savedLocationId: body.savedLocationId ?? null,
@@ -354,11 +364,18 @@ router.post("/catches/:catchId/split", async (req, res): Promise<void> => {
 
 router.patch("/catches/:catchId", async (req, res): Promise<void> => {
   const params = UpdateCatchParams.safeParse(req.params);
-  const parsed = UpdateCatchBody.safeParse(req.body);
+  const hasCaughtAt = req.body !== null && typeof req.body === "object" && hasField(req.body, "caughtAt");
+  let caughtAt: ReturnType<typeof parseCatchTimestamp> = {};
+  if (hasCaughtAt) caughtAt = parseCatchTimestamp(req.body.caughtAt, "caughtAt");
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  if (caughtAt.error) {
+    res.status(400).json({ error: caughtAt.error });
+    return;
+  }
+  const parsed = UpdateCatchBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
@@ -422,7 +439,13 @@ router.patch("/catches/:catchId", async (req, res): Promise<void> => {
   if (body.quantity !== undefined) update.quantity = body.quantity;
   if (hasField(body, "speciesId") && body.speciesId !== undefined) update.speciesId = body.speciesId;
   if (hasField(body, "anglerUserId") && body.anglerUserId !== undefined) update.anglerUserId = body.anglerUserId;
-  if (hasField(body, "caughtAt") && body.caughtAt !== undefined) update.caughtAt = toDate(body.caughtAt);
+  if (hasField(body, "caughtAt") && body.caughtAt !== undefined) {
+    if (!caughtAt.date) {
+      res.status(400).json({ error: "Invalid 'caughtAt' timestamp. Use an RFC 3339 date-time with a valid date and time." });
+      return;
+    }
+    update.caughtAt = caughtAt.date;
+  }
   if (hasField(body, "latitude") || hasField(body, "longitude")) {
     update.latitude = latitude;
     update.longitude = longitude;
@@ -525,11 +548,14 @@ function toDate(value: string | Date): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-function parseCatchHistoryBound(
+function parseCatchTimestamp(
   value: unknown,
-  field: "from" | "to",
+  field: "from" | "to" | "caughtAt",
 ): { date?: Date; error?: string } {
-  if (typeof value !== "string") return {};
+  if (value === undefined) return {};
+  if (typeof value !== "string") {
+    return { error: `Invalid '${field}' timestamp. Use an RFC 3339 date-time with an explicit timezone.` };
+  }
 
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
   if (!match) {
