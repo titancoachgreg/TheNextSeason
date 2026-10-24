@@ -369,6 +369,61 @@ test("date-filtered history totals match catches on the inclusive range boundari
   assert.equal(emptyHistory.totalFish, 0);
 });
 
+test("combined date, species, angler, and saved-spot filters keep complete totals on small pages", async () => {
+  const from = "2002-06-01T00:00:00.000Z";
+  const to = "2002-06-30T23:59:59.999Z";
+  const caughtAt = (day: number) => new Date(`2002-06-${String(day).padStart(2, "0")}T12:00:00.000Z`);
+  await db.insert(catches).values([
+    { groupId, speciesId, quantity: 2, anglerUserId: userId, createdByUserId: userId, caughtAt: caughtAt(1), savedLocationId },
+    { groupId, speciesId, quantity: 4, anglerUserId: userId, createdByUserId: userId, caughtAt: caughtAt(10), savedLocationId },
+    { groupId, speciesId, quantity: 6, anglerUserId: userId, createdByUserId: userId, caughtAt: caughtAt(20), savedLocationId },
+    { groupId, speciesId, quantity: 50, anglerUserId: userId, createdByUserId: userId, caughtAt: new Date("2002-05-31T23:59:59.999Z"), savedLocationId },
+    { groupId, speciesId, quantity: 50, anglerUserId: userId, createdByUserId: userId, caughtAt: new Date("2002-07-01T00:00:00.000Z"), savedLocationId },
+    { groupId, speciesId: otherSpeciesId, quantity: 50, anglerUserId: userId, createdByUserId: userId, caughtAt: caughtAt(15), savedLocationId },
+    { groupId, speciesId, quantity: 50, anglerUserId: otherAnglerUserId, createdByUserId: userId, caughtAt: caughtAt(15), savedLocationId },
+    { groupId, speciesId, quantity: 50, anglerUserId: userId, createdByUserId: userId, caughtAt: caughtAt(15), savedLocationId: null },
+  ]);
+
+  const filters = new URLSearchParams({
+    from,
+    to,
+    speciesId,
+    anglerUserId: userId,
+    savedLocationId,
+  });
+  const fullResponse = await request(`/catches?${filters}`);
+  assert.equal(fullResponse.status, 200, await fullResponse.clone().text());
+  const fullHistory = await fullResponse.json() as {
+    catches: Array<{ caughtAt: string; quantity: number; speciesId: string; anglerUserId: string; savedLocationId: string | null }>;
+    total: number;
+    totalFish: number;
+  };
+  assert.equal(fullHistory.catches.length, 3);
+  assert.equal(fullHistory.catches.reduce((sum, record) => sum + record.quantity, 0), 12);
+  assert.equal(fullHistory.total, 3);
+  assert.equal(fullHistory.totalFish, 12);
+  assert.ok(fullHistory.catches.every(record =>
+    record.caughtAt >= from &&
+    record.caughtAt <= to &&
+    record.speciesId === speciesId &&
+    record.anglerUserId === userId &&
+    record.savedLocationId === savedLocationId,
+  ));
+
+  filters.set("limit", "1");
+  const limitedResponse = await request(`/catches?${filters}`);
+  assert.equal(limitedResponse.status, 200, await limitedResponse.clone().text());
+  const limitedHistory = await limitedResponse.json() as {
+    catches: Array<{ quantity: number }>;
+    total: number;
+    totalFish: number;
+  };
+  assert.equal(limitedHistory.catches.length, 1);
+  assert.equal(limitedHistory.catches[0].quantity, 6);
+  assert.equal(limitedHistory.total, 3);
+  assert.equal(limitedHistory.totalFish, 12);
+});
+
 test("catch history rejects malformed and impossible timestamp bounds", async () => {
   const invalidValues = [
     "not-a-date",
