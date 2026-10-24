@@ -36,3 +36,63 @@
 .saved-location-copy .saved-spot-fish-summary {
   width: 100%;
 }
+
+.saved-locations-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #708582;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.saved-spot-radius-control {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #315a57;
+}
+
+.saved-spot-radius-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border: 1px solid #d7dfd7;
+  border-radius: 7px;
+  background: #fffef9;
+}
+
+.saved-spot-radius-input input {
+  width: 64px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #17343e;
+  font: inherit;
+  text-align: right;
+}
+
+.saved-spot-radius-input input:focus-visible {
+  outline: 2px solid #176b70;
+  outline-offset: 2px;
+}
+
+.saved-spot-radius-input small {
+  color: #708582;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .saved-locations-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .saved-locations-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

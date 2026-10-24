@@ -154,11 +154,36 @@ function MapFocus({focusPoint}:{focusPoint?:MapPin}) {
   useEffect(()=>{if(lat!=null&&lng!=null)map.flyTo([lat,lng],Math.max(map.getZoom(),13),{duration:.45})},[map,lat,lng]);
   return null;
 }
-function getFishAtSavedSpot(location:SavedLocationRecord,catches:CatchRecord[]) {
+const savedSpotRadiusKey="the-next-season-fishing:saved-spot-radius-meters";
+const defaultSavedSpotRadiusMeters=50;
+const maxSavedSpotRadiusMeters=10000;
+function readSavedSpotRadius() {
+  try {
+    const saved=Number(localStorage.getItem(savedSpotRadiusKey));
+    if(Number.isInteger(saved)&&saved>=1&&saved<=maxSavedSpotRadiusMeters)return saved;
+  } catch {}
+  return defaultSavedSpotRadiusMeters;
+}
+function useSavedSpotRadius() {
+  const [settings,setSettings]=useState(()=>{const meters=readSavedSpotRadius();return {meters,input:String(meters)}});
+  useEffect(()=>{try{localStorage.setItem(savedSpotRadiusKey,String(settings.meters))}catch{}},[settings.meters]);
+  const setInput=(input:string)=>setSettings(previous=>{
+    const meters=Number(input);
+    const valid=input.trim()!==""&&Number.isInteger(meters)&&meters>=1&&meters<=maxSavedSpotRadiusMeters;
+    return {input,meters:valid?meters:previous.meters};
+  });
+  const commitInput=()=>setSettings(previous=>{
+    const meters=Number(previous.input);
+    if(!previous.input.trim()||!Number.isInteger(meters)||meters<1||meters>maxSavedSpotRadiusMeters)return {...previous,input:String(previous.meters)};
+    return {meters,input:String(meters)};
+  });
+  return {radiusMeters:settings.meters,radiusInput:settings.input,setInput,commitInput};
+}
+function getFishAtSavedSpot(location:SavedLocationRecord,catches:CatchRecord[],radiusMeters:number) {
   const species=new Map<string,{speciesId:string;speciesName:string;count:number}>();
   for(const catchRecord of catches){
     if(catchRecord.latitude==null||catchRecord.longitude==null)continue;
-    if(distanceInMeters(location.latitude,location.longitude,catchRecord.latitude,catchRecord.longitude)>50)continue;
+    if(distanceInMeters(location.latitude,location.longitude,catchRecord.latitude,catchRecord.longitude)>radiusMeters)continue;
     const existing=species.get(catchRecord.speciesId);
     if(existing)existing.count+=catchRecord.quantity;
     else species.set(catchRecord.speciesId,{speciesId:catchRecord.speciesId,speciesName:catchRecord.speciesName,count:catchRecord.quantity});
@@ -171,14 +196,14 @@ function distanceInMeters(lat1:number,lng1:number,lat2:number,lng2:number) {
   const a=Math.sin(dLat/2)**2+Math.cos(radians(lat1))*Math.cos(radians(lat2))*Math.sin(dLng/2)**2;
   return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
-function SavedSpotFishSummary({location,catches,loading=false,error=false}:{location:SavedLocationRecord;catches:CatchRecord[];loading?:boolean;error?:boolean}) {
-  const fish=getFishAtSavedSpot(location,catches);
+function SavedSpotFishSummary({location,catches,radiusMeters,loading=false,error=false}:{location:SavedLocationRecord;catches:CatchRecord[];radiusMeters:number;loading?:boolean;error?:boolean}) {
+  const fish=getFishAtSavedSpot(location,catches,radiusMeters);
   return <div className="saved-spot-fish-summary" data-testid={`text-saved-spot-fish-${location.id}`}>
-    <strong>Fish logged within 50 m</strong>
+    <strong>Fish logged within {radiusMeters} m</strong>
     {loading?<span>Loading catch details…</span>:error?<span>Catch details couldn’t be loaded.</span>:fish.length?<div className="saved-spot-fish-list">{fish.map(item=><span className="saved-spot-fish-pill" key={item.speciesId}>{item.speciesName} · {fishLabel(item.count)}</span>)}</div>:<span>No catches logged nearby yet.</span>}
   </div>;
 }
-function MapSurface({catches,savedLocations=[],compact=false,onPick,selectedPin,focusPoint,selectedLocationIcon,spotCatches,spotCatchesLoading=false,spotCatchesError=false}:{catches:CatchRecord[];savedLocations?:SavedLocationRecord[];compact?:boolean;onPick?:(lat:number,lng:number)=>void;selectedPin?:MapPin;focusPoint?:MapPin;selectedLocationIcon?:LocationIconName;spotCatches?:CatchRecord[];spotCatchesLoading?:boolean;spotCatchesError?:boolean}) {
+function MapSurface({catches,savedLocations=[],compact=false,onPick,selectedPin,focusPoint,selectedLocationIcon,spotCatches,spotCatchesLoading=false,spotCatchesError=false,showSpotFishSummary=false,spotCatchRadiusMeters=defaultSavedSpotRadiusMeters}:{catches:CatchRecord[];savedLocations?:SavedLocationRecord[];compact?:boolean;onPick?:(lat:number,lng:number)=>void;selectedPin?:MapPin;focusPoint?:MapPin;selectedLocationIcon?:LocationIconName;spotCatches?:CatchRecord[];spotCatchesLoading?:boolean;spotCatchesError?:boolean;showSpotFishSummary?:boolean;spotCatchRadiusMeters?:number}) {
   const focus=focusPoint??selectedPin;
   const center:[number,number]=focus?[focus.lat,focus.lng]:[37.073,-79.604];
   return <div className={`map-surface ${compact?"map-compact":""}`} aria-label={onPick?"Map to choose a catch location":"Smith Mountain Lake catch map"} data-testid="map-canvas">
@@ -187,7 +212,7 @@ function MapSurface({catches,savedLocations=[],compact=false,onPick,selectedPin,
       <MapFocus focusPoint={focus}/>
       {onPick&&<MapClickHandler onPick={onPick}/>}
       {catches.map(c=>c.latitude!=null&&c.longitude!=null?<Marker key={c.id} position={[c.latitude,c.longitude]} icon={fishMapIcon} alt={`Fish catch: ${catchLabel(c)}`} title={`Catch: ${catchLabel(c)} · ${c.anglerName}`} eventHandlers={onPick?{click:()=>onPick(c.latitude!,c.longitude!)}:undefined}><Popup><strong>{catchLabel(c)}</strong>{c.quantity>1&&<> · {fishLabel(c.quantity)}</>}<br/>{c.anglerName}<br/><a href={`${basePath}/catch/${c.id}`}>View catch</a></Popup></Marker>:null)}
-      {savedLocations.map(location=><Marker key={`${location.id}:${location.updatedAt}`} position={[location.latitude,location.longitude]} icon={savedLocationMapIcon(location.icon)} alt={`${locationIconLabel(location.icon)}: ${location.name}`} title={`${locationIconLabel(location.icon)}: ${location.name}`} eventHandlers={onPick?{click:()=>onPick(location.latitude,location.longitude)}:undefined}><Popup><strong>{location.name}</strong><br/><small>{locationIconLabel(location.icon)}</small>{location.notes&&<><br/>{location.notes}</>}<br/><small>{location.latitude.toFixed(4)}°, {location.longitude.toFixed(4)}°</small><SavedSpotFishSummary location={location} catches={spotCatches??catches} loading={spotCatchesLoading} error={spotCatchesError}/></Popup></Marker>)}
+      {savedLocations.map(location=><Marker key={`${location.id}:${location.updatedAt}`} position={[location.latitude,location.longitude]} icon={savedLocationMapIcon(location.icon)} alt={`${locationIconLabel(location.icon)}: ${location.name}`} title={`${locationIconLabel(location.icon)}: ${location.name}`} eventHandlers={onPick?{click:()=>onPick(location.latitude,location.longitude)}:undefined}><Popup><strong>{location.name}</strong><br/><small>{locationIconLabel(location.icon)}</small>{location.notes&&<><br/>{location.notes}</>}<br/><small>{location.latitude.toFixed(4)}°, {location.longitude.toFixed(4)}°</small>{showSpotFishSummary&&<SavedSpotFishSummary location={location} catches={spotCatches??catches} radiusMeters={spotCatchRadiusMeters} loading={spotCatchesLoading} error={spotCatchesError}/>}</Popup></Marker>)}
       {selectedPin&&<Marker position={[selectedPin.lat,selectedPin.lng]} icon={selectedLocationIcon?savedLocationMapIcon(selectedLocationIcon,true):selectedFishMapIcon} alt="Selected location" title="Selected location" zIndexOffset={1000}><Popup>{selectedLocationIcon?`${locationIconLabel(selectedLocationIcon)} · selected spot`:"Selected catch location"}</Popup></Marker>}
     </MapContainer>
     {onPick&&<div className="map-prompt"><Crosshair size={15}/> Tap to place a pin · drag to explore</div>}
@@ -199,6 +224,7 @@ function CatchList({catches}:{catches:CatchRecord[]}) {const timeZone=useUserTim
 function MapPage() {
   const [locationIcon,setLocationIcon]=useState<LocationIconName>("pin");
   const [filter,setFilter]=useState("");const [anglerFilter,setAnglerFilter]=useState("");const [pickingSpot,setPickingSpot]=useState(false);const [selectedPin,setSelectedPin]=useState<MapPin>();const [focusPoint,setFocusPoint]=useState<MapPin>();const [name,setName]=useState("");const [notes,setNotes]=useState("");const [editing,setEditing]=useState<SavedLocationRecord|null>(null);
+  const savedSpotRadius=useSavedSpotRadius();
   const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});const locations=useListSavedLocations();const me=useGetMe();const group=useGetCurrentGroup();const selectedAngler=group.data?.members.some(member=>member.userId===anglerFilter)?anglerFilter:"";const params=useMemo(()=>({limit:200,...(filter?{speciesId:filter}:{}),...(selectedAngler?{anglerUserId:selectedAngler}:{})}),[filter,selectedAngler]);const q=useListCatches(params);const spotParams={limit:200};const spotCatchQueryKey=[...getListCatchesQueryKey(spotParams),group.data?.id??"no-group"] as const;const spotCatchFirstPage=useListCatches(spotParams,{query:{queryKey:spotCatchQueryKey,enabled:!!group.data?.id}});const spotCatchMorePages=useQueries({queries:Array.from({length:Math.max(0,Math.ceil((spotCatchFirstPage.data?.total??0)/200)-1)},(_,index)=>{const pageParams={limit:200,offset:(index+1)*200};return getListCatchesQueryOptions(pageParams,{query:{queryKey:[...getListCatchesQueryKey(pageParams),group.data?.id??"no-group"],enabled:!!group.data?.id}})})});const spotCatchRecords=useMemo(()=>[...(spotCatchFirstPage.data?.catches??[]),...spotCatchMorePages.flatMap(page=>page.data?.catches??[])],[spotCatchFirstPage.data?.catches,spotCatchMorePages]);const spotCatchLoading=spotCatchFirstPage.isLoading||spotCatchMorePages.some(page=>page.isLoading);const spotCatchError=spotCatchFirstPage.isError||spotCatchMorePages.some(page=>page.isError);const create=useCreateSavedLocation();const update=useUpdateSavedLocation();const remove=useDeleteSavedLocation();
   const canManage=(location:SavedLocationRecord)=>location.createdByUserId===me.data?.user.id||(!!group.data?.role&&group.data.role!=="member");
   const beginSave=()=>{setEditing(null);setName("");setNotes("");setLocationIcon("pin");setSelectedPin(undefined);setFocusPoint(undefined);setPickingSpot(true)};
@@ -209,7 +235,7 @@ function MapPage() {
   const isSaving=create.isPending||update.isPending;
   return <Shell title="Lake map"><PageHeader kicker="THE NEXT SEASON · YOUR GROUP’S WATER" title="The catch map" description="See the catches and save the fishing spots your crew wants to find again." action={<div className="map-page-actions"><Button variant="outline" onClick={beginSave}><MapPin size={17}/> Save a spot</Button><Button href="/catch/new"><Plus size={18}/> Log a catch</Button></div>}/>
       <div className="filter-bar"><div className="filter-label"><SlidersHorizontal size={17}/> Map catches</div><label className="select-wrap"><span className="sr-only">Filter by species</span><select value={filter} onChange={e=>setFilter(e.target.value)} data-testid="select-map-species"><option value="">All species</option>{species.data?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><ChevronDown size={15}/></label><label className="select-wrap"><span className="sr-only">Filter by angler</span><select value={selectedAngler} onChange={e=>setAnglerFilter(e.target.value)} data-testid="select-map-angler"><option value="">All anglers</option>{group.data?.members.map(member=><option key={member.userId} value={member.userId}>{member.displayName}</option>)}</select><ChevronDown size={15}/></label><span className="filter-count">{q.data?`${q.data.totalFish} fish in matching logs`:"—"}</span></div>
-    {q.isLoading?<div className="map-loading"><span/><span/><span/></div>:q.isError?<ErrorState retry={()=>q.refetch()}/>:<div className="large-map-wrap"><MapSurface catches={q.data?.catches??[]} spotCatches={spotCatchRecords} spotCatchesLoading={spotCatchLoading} spotCatchesError={spotCatchError} savedLocations={locations.data??[]} selectedPin={selectedPin} selectedLocationIcon={pickingSpot?locationIcon:undefined} focusPoint={focusPoint} onPick={pickingSpot?(lat,lng)=>{const pin={lat,lng};setSelectedPin(pin);setFocusPoint(pin)}:undefined}/><div className="map-key"><span><Fish size={17}/> Group catch</span><span><LocationIcon value="pin" decorative/> Saved fishing spot</span><span><MapPin size={15}/> Tap a pin to see details</span><span>{fishCount((q.data?.catches??[]).filter(c=>c.latitude!=null&&c.longitude!=null))} fish plotted from {q.data?.catches.length??0} loaded of {q.data?.total??0} matching catch logs</span></div></div>}
+    {q.isLoading?<div className="map-loading"><span/><span/><span/></div>:q.isError?<ErrorState retry={()=>q.refetch()}/>:<div className="large-map-wrap"><MapSurface catches={q.data?.catches??[]} spotCatches={spotCatchRecords} spotCatchesLoading={spotCatchLoading} spotCatchesError={spotCatchError} showSpotFishSummary spotCatchRadiusMeters={savedSpotRadius.radiusMeters} savedLocations={locations.data??[]} selectedPin={selectedPin} selectedLocationIcon={pickingSpot?locationIcon:undefined} focusPoint={focusPoint} onPick={pickingSpot?(lat,lng)=>{const pin={lat,lng};setSelectedPin(pin);setFocusPoint(pin)}:undefined}/><div className="map-key"><span><Fish size={17}/> Group catch</span><span><LocationIcon value="pin" decorative/> Saved fishing spot</span><span><MapPin size={15}/> Tap a pin to see details</span><span>{fishCount((q.data?.catches??[]).filter(c=>c.latitude!=null&&c.longitude!=null))} fish plotted from {q.data?.catches.length??0} loaded of {q.data?.total??0} matching catch logs</span></div></div>}
     {pickingSpot&&<form className="saved-location-form" onSubmit={saveLocation}>
       <div className="saved-location-form-copy"><div className="kicker">{editing?"EDIT SAVED SPOT":"SAVE A FISHING SPOT"}</div><h2>{editing?"Update this spot":"Give this spot a name"}</h2><p>{selectedPin?`${selectedPin.lat.toFixed(5)}°, ${selectedPin.lng.toFixed(5)}° selected`:"Click the map to drop a pin, then name the spot."}</p></div>
       <div className="saved-location-fields"><label className="field"><span>Spot name</span><input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Cedar Point" data-testid="input-saved-location-name"/></label><label className="field"><span>Notes <small>optional</small></span><input maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="How to find it, what works here…" data-testid="input-saved-location-notes"/></label>
@@ -217,8 +243,8 @@ function MapPage() {
       </div>
       <div className="saved-location-form-actions"><Button type="button" variant="outline" onClick={cancelLocationForm}>Cancel</Button><Button type="submit" disabled={!selectedPin||name.trim().length<2||isSaving}>{isSaving?<><RefreshCw className="spin"/> Saving</>:<><Check size={17}/>{editing?"Save changes":"Save spot"}</>}</Button></div>{(create.isError||update.isError)&&<p className="location-error" role="alert">This spot couldn’t be saved. Check your connection and try again.</p>}
     </form>}
-    <section className="saved-locations-section"><div className="saved-locations-heading"><div><div className="kicker">KEEP THESE SPOTS CLOSE</div><h2>Saved fishing spots</h2></div><span>{locations.data?.length??0} {locations.data?.length===1?"spot":"spots"}</span></div>{locations.isLoading?<LoadingRows/>:locations.isError?<ErrorState retry={()=>locations.refetch()}/>:locations.data?.length?<div className="saved-location-list">{locations.data.map(location=><article className="saved-location-row" key={location.id}>
-       <div className="saved-location-icon"><LocationIcon value={location.icon}/></div><div className="saved-location-copy"><strong>{location.name}</strong><span>{location.latitude.toFixed(4)}°, {location.longitude.toFixed(4)}°{location.notes?` · ${location.notes}`:""}</span><SavedSpotFishSummary location={location} catches={spotCatchRecords} loading={spotCatchLoading} error={spotCatchError}/></div>
+    <section className="saved-locations-section"><div className="saved-locations-heading"><div><div className="kicker">KEEP THESE SPOTS CLOSE</div><h2>Saved fishing spots</h2></div><div className="saved-locations-controls"><label className="saved-spot-radius-control" htmlFor="input-saved-spot-radius"><span>Fish radius</span><span className="saved-spot-radius-input"><input id="input-saved-spot-radius" type="number" min="1" max={maxSavedSpotRadiusMeters} step="1" value={savedSpotRadius.radiusInput} onChange={event=>savedSpotRadius.setInput(event.target.value)} onBlur={savedSpotRadius.commitInput} aria-label="Catch radius around each saved spot in meters" aria-describedby="saved-spot-radius-help" data-testid="input-saved-spot-radius"/><small>m</small></span></label><span id="saved-spot-radius-help" className="sr-only">Applies to fish summaries for every saved spot. Saved on this device.</span><span>{locations.data?.length??0} {locations.data?.length===1?"spot":"spots"}</span></div></div>{locations.isLoading?<LoadingRows/>:locations.isError?<ErrorState retry={()=>locations.refetch()}/>:locations.data?.length?<div className="saved-location-list">{locations.data.map(location=><article className="saved-location-row" key={location.id}>
+       <div className="saved-location-icon"><LocationIcon value={location.icon}/></div><div className="saved-location-copy"><strong>{location.name}</strong><span>{location.latitude.toFixed(4)}°, {location.longitude.toFixed(4)}°{location.notes?` · ${location.notes}`:""}</span><SavedSpotFishSummary location={location} catches={spotCatchRecords} radiusMeters={savedSpotRadius.radiusMeters} loading={spotCatchLoading} error={spotCatchError}/></div>
       <button type="button" className="location-list-action" onClick={()=>{const pin={lat:location.latitude,lng:location.longitude};setFocusPoint(pin);setSelectedPin(undefined)}}>Show on map</button>
       {canManage(location)&&<button type="button" className="member-remove" aria-label={`Edit ${location.name}`} title={`Edit ${location.name}`} onClick={()=>beginEdit(location)}><Pencil size={15}/></button>}{canManage(location)&&<button type="button" className="member-remove" aria-label={`Remove ${location.name}`} title={`Remove ${location.name}`} disabled={remove.isPending} onClick={()=>deleteLocation(location)}><Trash2 size={15}/></button>}
     </article>)}</div>:<div className="saved-location-empty"><MapPin size={20}/><span>No saved spots yet. Choose one on the map so your group can find it again.</span><Button variant="outline" onClick={beginSave}>Save your first spot</Button></div>}{remove.isError&&<p className="location-error" role="alert">This spot couldn’t be removed. Check your group permissions and try again.</p>}</section>

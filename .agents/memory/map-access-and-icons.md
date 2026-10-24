@@ -15,8 +15,8 @@ Saved locations offer a collection of five selectable icons. Catch markers on th
 
 **How to apply:** Keep catch-marker rendering separate from configurable saved-location icons on both the full map and compact previews.
 
-Fish summaries for saved spots match catch coordinates within 50 meters; catch records remain independently logged and are not reassigned to a spot.
+Saved-spot fish summaries use one adjustable, browser-saved radius across all spots; the default is 50 meters, and catch records remain independently logged.
 
-**Why:** Catch records store coordinates independently, while users expect catches selected at a saved spot to appear with that spot; a small radius accommodates pin precision.
+**Why:** Catch records store coordinates independently, while the user wants to choose how close a catch must be to count for every saved spot.
 
-**How to apply:** Summarize species and quantities within 50 meters in saved-spot lists and popups, without changing catch pins or claiming a permanent spot-to-catch relationship.
+**How to apply:** Use the same user-selected meter radius in saved-spot lists and map popups, without changing catch pins or claiming a permanent spot-to-catch relationship.
