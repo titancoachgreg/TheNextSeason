@@ -5,6 +5,13 @@
  * Private fishing logbook API for Smith Mountain Lake groups
  * OpenAPI spec version: 0.1.0
  */
+export type ClerkWebhookEventData = { [key: string]: unknown };
+
+export interface ClerkWebhookEvent {
+  type: string;
+  data: ClerkWebhookEventData;
+}
+
 export interface TimeZonePreference {
   /**
      * @minLength 1

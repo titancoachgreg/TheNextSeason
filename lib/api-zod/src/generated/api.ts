@@ -9,6 +9,24 @@ import * as zod from 'zod';
 
 
 /**
+ * Provider-only endpoint authenticated by Svix headers and the exact raw JSON body, not a Clerk browser session. Subscribe to user.deleted. Other signed event types are acknowledged without changes. Acknowledgment means database cleanup committed and photo cleanup is durable, not that all bytes are gone.
+ * @summary Receive signed Clerk identity deletion events
+ */
+export const ReceiveClerkWebhookHeader = zod.object({
+  "svix-id": zod.string(),
+  "svix-timestamp": zod.string(),
+  "svix-signature": zod.string()
+})
+
+export const ReceiveClerkWebhookBody = zod.object({
+  "type": zod.string(),
+  "data": zod.record(zod.string(), zod.unknown())
+})
+
+export const ReceiveClerkWebhookResponse = zod.void()
+
+
+/**
  * Returns server health status
  * @summary Health check
  */

@@ -4,6 +4,7 @@ import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import pinoHttp from "pino-http";
 import router from "./routes";
+import clerkWebhooksRouter from "./routes/clerkWebhooks";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -33,6 +34,7 @@ app.use(
   }),
 );
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
+app.use("/api", clerkWebhooksRouter);
 app.use(cors({ credentials: true, origin: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

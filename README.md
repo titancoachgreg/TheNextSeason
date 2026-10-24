@@ -34,6 +34,59 @@ The app and API run in their managed Replit workflows. Schema push applies chang
 
 Replit provisions the database, Clerk development and production credentials, and App Storage variables. The relevant names are `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_PUBLISHABLE_KEY`, `PRIVATE_OBJECT_DIR`, `PUBLIC_OBJECT_SEARCH_PATHS`, and `DEFAULT_OBJECT_STORAGE_BUCKET_ID`. Do not copy secret values into source files or this document.
 
+### Accounts deleted through Clerk administration
+
+`POST /api/webhooks/clerk` accepts Clerk `user.deleted` events. It authenticates
+the **unaltered raw JSON body** with Clerk's webhook verifier and the Svix ID,
+timestamp, and signature headers; it does not require a browser session. Missing
+configuration returns 503; invalid signatures, stale/future timestamps, and
+malformed deletion data return 400. Unrelated signed event types return 204.
+
+**Required activation:** A provider administrator must register this endpoint on
+the app's reachable origin, subscribe to `user.deleted`, and save that endpoint's
+signing secret as `CLERK_WEBHOOK_SIGNING_SECRET` using the workspace Secrets flow.
+Use separate endpoint secrets for Development and Production, paired with the
+corresponding Clerk instance; never share a development signing secret with the
+published app. The Clerk API secret is **not** a webhook signing secret. Restart
+the API after configuration, then use the provider's synthetic delivery/replay
+facility to confirm a 204. No endpoint registration or signing secret is created
+automatically by this code. Do not delete a real account just to test delivery.
+
+The handler commits personal-record removal and the existing durable
+account-deletion job before returning 204. Database failure returns 500 so the
+provider can retry. Storage cleanup is asynchronous and retryable; the same worker
+removes saved and abandoned uploads and waits beyond the signed-upload lifetime
+to catch late uploads. Verified external events mark the identity as already
+deleted, so the worker never needs to delete it through Clerk again. Simultaneous
+deliveries, retries, and callbacks from in-app account deletion reuse the job.
+Completed jobs retain their existing short-lived tombstones; a much later replay
+may queue a harmless new upload scan but cannot repeat an ownership transfer.
+
+**Ownership recovery:** An external deletion never deletes owned groups. Within
+the cleanup transaction, the longest-serving remaining admin becomes owner; if
+there is no admin, the longest-serving remaining member becomes owner (membership
+ID breaks timestamp ties). This is restricted to existing group members, never
+an invite recipient or a new signup. The new owner has the existing ownership
+controls in Settings and can transfer ownership normally. The removed account's
+catches and photos are deleted, not retained under a “Deleted angler” identity;
+other anglers' catches survive, with personal trip/photo references detached
+where necessary.
+
+An empty group is retained with a null owner and no usable invitations. Code
+joins and both email acceptance paths cannot reopen it. It remains inaccessible
+until a trusted application/database operator verifies an authorized claimant
+out of band. Recovery is an explicit operator action: in a transaction, lock the
+group row, verify it still has a null owner and no members, create an owner
+membership for the verified existing application account, set the group's owner
+to that account, and rotate its invite code. Never assign ownership solely
+because someone knows the old invite code. This is intentionally not a public
+claim endpoint and does not retain the deleted user's profile.
+
+Run `pnpm --filter @workspace/api-server exec tsx --test src/lib/clerkWebhooks.test.ts`
+for synthetic signed-delivery, replay, ownership, and worker-retry checks.
+Provider calls and photo storage are mocked; only randomly identified fixture
+rows are created and removed from the development database.
+
 ## API surface
 
 All user data operations are authenticated and scoped on the server to the signed-in user's fishing group.

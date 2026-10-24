@@ -13,6 +13,32 @@ tags:
   - name: fishing
     description: Authenticated fishing group, catch, map, and summary operations
 paths:
+  /webhooks/clerk:
+    post:
+      operationId: receiveClerkWebhook
+      tags: [fishing]
+      summary: Receive signed Clerk identity deletion events
+      description: >
+        Provider-only endpoint authenticated by Svix headers and the exact raw JSON
+        body, not a Clerk browser session. Subscribe to user.deleted. Other signed
+        event types are acknowledged without changes. Acknowledgment means database
+        cleanup committed and photo cleanup is durable, not that all bytes are gone.
+      security: []
+      parameters:
+        - { in: header, name: svix-id, required: true, schema: { type: string } }
+        - { in: header, name: svix-timestamp, required: true, schema: { type: string } }
+        - { in: header, name: svix-signature, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClerkWebhookEvent" }
+      responses:
+        "204": { description: Event committed or unrelated event ignored }
+        "400": { description: "Invalid signature, timestamp, or deletion payload" }
+        "413": { description: Payload exceeds 256 KB }
+        "500": { description: Cleanup transaction failed; retry delivery }
+        "503": { description: Signing secret is not configured; retry after setup }
   /healthz:
     get:
       operationId: healthCheck
@@ -830,6 +856,12 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
 components:
   schemas:
+    ClerkWebhookEvent:
+      type: object
+      required: [type, data]
+      properties:
+        type: { type: string }
+        data: { type: object, additionalProperties: true }
     TimeZonePreference:
       type: object
       required: [timeZone]

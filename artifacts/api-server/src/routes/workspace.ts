@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { queueGroupPhotoCleanup, queuePhotoCleanup } from "../lib/photoCleanup";
 import groupInvitationsRouter from "./groupInvitations";
@@ -166,16 +166,18 @@ router.post("/groups/join", async (req, res): Promise<void> => {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
-  const [group] = await db
-    .select()
-    .from(fishingGroupsTable)
-    .where(eq(fishingGroupsTable.inviteCode, parsed.data.inviteCode.trim().toUpperCase()))
-    .limit(1);
+  const group = await db.transaction(async tx => {
+    const [found] = await tx.select().from(fishingGroupsTable)
+      .where(and(eq(fishingGroupsTable.inviteCode, parsed.data.inviteCode.trim().toUpperCase()), isNotNull(fishingGroupsTable.ownerUserId)))
+      .limit(1).for("update");
+    if (!found) return null;
+    await tx.insert(fishingGroupMembersTable).values({ groupId: found.id, userId, role: "member" }).onConflictDoNothing();
+    return found;
+  });
   if (!group) {
     res.status(404).json({ error: "Invite code not found" });
     return;
   }
-  await db.insert(fishingGroupMembersTable).values({ groupId: group.id, userId, role: "member" }).onConflictDoNothing();
   const membership = await findUserGroup(userId, group.id);
   res.json(
     JoinGroupResponse.parse({

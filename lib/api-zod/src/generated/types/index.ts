@@ -22,6 +22,8 @@ export * from './catchTimelineInterval';
 export * from './catchTimelinePeriod';
 export * from './catchTimelinePointsItem';
 export * from './catchUpdate';
+export * from './clerkWebhookEvent';
+export * from './clerkWebhookEventData';
 export * from './error';
 export * from './exportGroupBackupParams';
 export * from './forbiddenResponse';

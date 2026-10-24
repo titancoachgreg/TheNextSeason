@@ -1,5 +1,5 @@
 import { clerkClient } from "@clerk/express";
-import { and, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import {
   db, fishingAccountDeletionsTable as jobs, fishingUsersTable as users,
   fishingGroupsTable as groups, fishingGroupMembersTable as members,
@@ -31,17 +31,58 @@ export async function accountHasOwnedGroups(userId: string): Promise<boolean> {
 }
 
 export async function requestAccountDeletion(userId: string, verifiedEmails: string[]) {
+  return queueAccountDeletion(userId, verifiedEmails, false);
+}
+
+// Called only after signature verification. Clerk's deletion payload contains no
+// email addresses and its getUser API can no longer retrieve this identity.
+export async function requestExternalAccountDeletion(userId: string) {
+  return queueAccountDeletion(userId, [], true);
+}
+
+async function queueAccountDeletion(userId: string, verifiedEmails: string[], externallyDeleted: boolean) {
   await db.transaction(async tx => {
     // ensureFishingUser uses the same lock: a concurrent /me cannot recreate a
     // deleted profile using a still-valid, cached Clerk session token.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
     const [existing] = await tx.select().from(jobs).where(eq(jobs.userId, userId));
-    if (existing) return;
-    await tx.select().from(users).where(eq(users.id, userId)).for("update");
+    if (existing) {
+      if (externallyDeleted && !existing.identityDeletedAt) {
+        await tx.update(jobs).set({ identityDeletedAt: new Date(), nextAttemptAt: new Date() }).where(eq(jobs.userId, userId));
+      }
+      return;
+    }
+    const [profile] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+    const emails = externallyDeleted && profile ? [profile.email.trim().toLowerCase()] : verifiedEmails;
     const [ownedGroup] = await tx.select({ id: groups.id }).from(groups).where(eq(groups.ownerUserId, userId)).limit(1);
     const [ownerMembership] = await tx.select({ id: members.id }).from(members)
       .where(and(eq(members.userId, userId), eq(members.role, "owner"))).limit(1);
-    if (ownedGroup || ownerMembership) throw new OwnedGroupsError();
+    if (ownedGroup || ownerMembership) {
+      if (!externallyDeleted) throw new OwnedGroupsError();
+      // Serialize with transfers, leaving, role changes and member removal.
+      const ownerMemberships = await tx.select({ groupId: members.groupId }).from(members)
+        .where(and(eq(members.userId, userId), eq(members.role, "owner")));
+      const owned = await tx.select().from(groups).where(or(
+        eq(groups.ownerUserId, userId),
+        ownerMemberships.length ? inArray(groups.id, ownerMemberships.map(row => row.groupId)) : undefined,
+      )).orderBy(asc(groups.id)).for("update");
+      for (const group of owned) {
+        // Recheck after acquiring the lock: another request may have transferred.
+        if (group.ownerUserId !== userId && group.ownerUserId !== null) continue;
+        const survivors = await tx.select().from(members)
+          .where(and(eq(members.groupId, group.id), ne(members.userId, userId)))
+          .orderBy(sql`case when ${members.role} in ('owner', 'admin') then 0 else 1 end`, asc(members.joinedAt), asc(members.id))
+          .for("update");
+        const successor = survivors[0];
+        await tx.update(groups).set({ ownerUserId: successor?.userId ?? null }).where(eq(groups.id, group.id));
+        if (successor) {
+          await tx.update(members).set({ role: "owner" }).where(eq(members.id, successor.id));
+        } else {
+          // Empty groups are retained, but stale invites cannot reclaim them.
+          await tx.delete(invitations).where(eq(invitations.groupId, group.id));
+        }
+      }
+    }
 
     const removedCatches = await tx.delete(catches)
       .where(or(eq(catches.anglerUserId, userId), eq(catches.createdByUserId, userId)))
@@ -53,13 +94,14 @@ export async function requestAccountDeletion(userId: string, verifiedEmails: str
       await tx.delete(trips).where(eq(trips.createdByUserId, userId));
     }
     await tx.delete(spots).where(eq(spots.createdByUserId, userId));
-    await tx.delete(invitations).where(verifiedEmails.length
-      ? or(eq(invitations.invitedByUserId, userId), inArray(invitations.email, verifiedEmails))
+    await tx.delete(invitations).where(emails.length
+      ? or(eq(invitations.invitedByUserId, userId), inArray(invitations.email, emails))
       : eq(invitations.invitedByUserId, userId));
-    if (verifiedEmails.length) await tx.delete(deliveries).where(inArray(deliveries.email, verifiedEmails));
+    if (emails.length) await tx.delete(deliveries).where(inArray(deliveries.email, emails));
     await tx.delete(members).where(eq(members.userId, userId));
     await tx.insert(jobs).values({
       userId,
+      identityDeletedAt: externallyDeleted ? new Date() : null,
       photoPaths: [...new Set(removedCatches.flatMap(row => row.photoPath ? [row.photoPath] : []))],
     });
     await tx.delete(users).where(eq(users.id, userId));

@@ -58,6 +58,11 @@ router.post("/me/invitations/:invitationId/accept", async (req, res): Promise<vo
   if (!params.success) { res.status(400).json({ error: "Invalid invitation" }); return; }
   const verifiedEmails = await getVerifiedInvitationEmails(userId);
   const outcome = await db.transaction(async tx => {
+    const [lookup] = await tx.select({ groupId: invitations.groupId }).from(invitations)
+      .where(eq(invitations.id, params.data.invitationId));
+    if (!lookup) return { status: 404, data: { error: "Invitation not found" } };
+    const [group] = await tx.select().from(groups).where(eq(groups.id, lookup.groupId)).for("update");
+    if (!group?.ownerUserId) return { status: 410, data: { error: "This group is closed to invitations" } };
     const [invitation] = await tx.select().from(invitations)
       .where(eq(invitations.id, params.data.invitationId)).for("update");
     if (!invitation) return { status: 404, data: { error: "Invitation not found" } };
@@ -228,6 +233,10 @@ router.post("/groups/invitations/accept", async (req, res): Promise<void> => {
   if (!body.success) { res.status(400).json({ error: "Invitation link is invalid" }); return; }
   const tokenHash = createHash("sha256").update(body.data.token).digest("hex");
   const outcome = await db.transaction(async tx => {
+    const [lookup] = await tx.select({ groupId: invitations.groupId }).from(invitations).where(eq(invitations.tokenHash, tokenHash));
+    if (!lookup) return { status: 410, data: { error: "This invitation is no longer available" } };
+    const [group] = await tx.select().from(groups).where(eq(groups.id, lookup.groupId)).for("update");
+    if (!group?.ownerUserId) return { status: 410, data: { error: "This group is closed to invitations" } };
     const [invitation] = await tx.select().from(invitations).where(eq(invitations.tokenHash, tokenHash)).for("update");
     if (!invitation || invitationState(invitation) !== "sent") {
       return { status: 410, data: { error: "This invitation has expired, was revoked, was replaced, or was already used" } };
