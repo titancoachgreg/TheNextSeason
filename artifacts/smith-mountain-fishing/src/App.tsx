@@ -227,7 +227,7 @@ function MapSurface({catches,savedLocations=[],compact=false,onPick,selectedPin,
   const center:[number,number]=focus?[focus.lat,focus.lng]:[37.073,-79.604];
   return <div className={`map-surface ${compact?"map-compact":""}`} aria-label={onPick?"Map to choose a catch location":"Smith Mountain Lake catch map"} data-testid="map-canvas">
     <MapContainer center={center} zoom={selectedPin?13:11} scrollWheelZoom className="map-leaflet">
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>' url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" subdomains="abcd"/>
       <MapFocus focusPoint={focus}/>
       {onPick&&<MapClickHandler onPick={onPick}/>}
       {catches.map(c=>c.latitude!=null&&c.longitude!=null?<Marker key={c.id} position={[c.latitude,c.longitude]} icon={fishMapIcon} alt={`Fish catch: ${catchLabel(c)}`} title={`Catch: ${catchLabel(c)} · ${c.anglerName}`} eventHandlers={onPick?{click:()=>onPick(c.latitude!,c.longitude!)}:undefined}><Popup><strong>{catchLabel(c)}</strong>{c.quantity>1&&<> · {fishLabel(c.quantity)}</>}<br/>{c.anglerName}<br/><a href={`${basePath}/catch/${c.id}`}>View catch</a></Popup></Marker>:null)}

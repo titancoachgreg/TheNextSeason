@@ -15,6 +15,12 @@ Saved locations offer a collection of five selectable icons. Catch markers on th
 
 **How to apply:** Keep catch-marker rendering separate from configurable saved-location icons on both the full map and compact previews.
 
+The map’s base styling should be Apple Maps-inspired: light, low-contrast cartography with pale blue water, while keeping fishing pins and map interactions distinct and readable.
+
+**Why:** The user clarified that Apple Maps, rather than Google Maps, is the visual reference.
+
+**How to apply:** Preserve the clear light basemap and rounded, restrained map controls and popups when updating the map; do not replace the fishing-specific markers or interaction behavior.
+
 Saved-spot summaries show catches explicitly linked to that spot separately from other nearby catches within one adjustable, browser-saved radius. Catch History and Catch Stats use explicit saved-spot filters with an “All catches” option; Stats also filters by angler and species, and all selected filters apply to the timeline and summary cards. Manually placed map pins stay unlinked, and catch history shows the linked spot’s current name.
 
 **Why:** The user wants fish logged directly on a saved spot to appear there, revised Catch Stats to use saved-spot filters instead of a per-spot totals section, added species filtering beneath angler, and wants to retain the adjustable nearby-catch radius.

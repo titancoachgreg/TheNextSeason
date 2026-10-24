@@ -5,7 +5,7 @@
 - [Account deletion policy](account-deletion-policy.md) — delete the user's catches and photos rather than retaining them as “Deleted angler.”
 - [Clerk step-up testing](clerk-step-up-testing.md) — helper sign-in sessions may still require explicit factor verification for sensitive actions.
 - [Calendar dates and catch times](time-zone-calendar-dates.md) — date-only keys must stay strings; historical catch timestamps cannot safely be shifted in bulk.
-- [Map and saved-spot rules](map-access-and-icons.md) — group-only maps, explicit catch links, nearby counts, and spot, angler, and species filters.
+- [Map and saved-spot rules](map-access-and-icons.md) — Apple Maps-inspired light base style, group-only access, fish pins, and saved-spot rules.
 - [OpenAPI nested response shapes](openapi-nested-response-shapes.md) — keep fields aligned within their item schema; codegen can otherwise put them at the wrong response level without failing.
 - [Photo cleanup safety](photo-cleanup-safety.md) — late signed uploads can recreate deleted bytes; preserve surviving references and keep account deletion policy separate.
 - [Account cleanup operations](account-cleanup-operations.md) — trusted-shell maintenance and operator-mailbox alerts; group admins are not infrastructure operators.
