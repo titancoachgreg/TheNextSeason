@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Smith Mountain Fishing Tracker"
+description = "A private, mobile-first fishing logbook for groups on Smith Mountain Lake. Members can record catches with measurements and locations, then browse their shared history on an interactive map."
+version = "1.0.0"
+id = "artifacts/smith-mountain-fishing"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19574
+
+[services.development]
+run = "pnpm --filter @workspace/smith-mountain-fishing run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/smith-mountain-fishing", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/smith-mountain-fishing/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19574"
+BASE_PATH = "/"

@@ -1,0 +1,339 @@
+import { and, count, desc, eq, gte, lte } from "drizzle-orm";
+import { Router, type IRouter } from "express";
+import {
+  CreateCatchBody,
+  CreateCatchResponse,
+  DeleteCatchParams,
+  GetCatchParams,
+  GetCatchResponse,
+  ListCatchesQueryParams,
+  ListCatchesResponse,
+  UpdateCatchBody,
+  UpdateCatchParams,
+  UpdateCatchResponse,
+} from "@workspace/api-zod";
+import {
+  db,
+  fishSpeciesTable,
+  fishingCatchesTable,
+  fishingGroupMembersTable,
+  fishingUsersTable,
+} from "@workspace/db";
+import { getCatchForGroup } from "../lib/catchData";
+import { ensureFishingUser, findUserGroup, getSignedInUserId } from "../lib/fishingContext";
+import { inchesToMillimeters, poundsToGrams, validCoordinatePair } from "../lib/measurements";
+import { requireAuth } from "../middlewares/requireAuth";
+
+const router: IRouter = Router();
+router.use(requireAuth);
+
+router.get("/catches", async (req, res): Promise<void> => {
+  const params = ListCatchesQueryParams.safeParse(req.query);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const userId = getSignedInUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  const context = await findUserGroup(userId);
+  if (!context) {
+    res.status(404).json({ error: "Create or join a fishing group first" });
+    return;
+  }
+
+  const filters = [eq(fishingCatchesTable.groupId, context.group.id)];
+  if (params.data.speciesId) filters.push(eq(fishingCatchesTable.speciesId, params.data.speciesId));
+  if (params.data.anglerUserId) filters.push(eq(fishingCatchesTable.anglerUserId, params.data.anglerUserId));
+  if (params.data.from) filters.push(gte(fishingCatchesTable.caughtAt, toDate(params.data.from)));
+  if (params.data.to) filters.push(lte(fishingCatchesTable.caughtAt, toDate(params.data.to)));
+  const where = and(...filters);
+
+  const [countResult] = await db
+    .select({ total: count() })
+    .from(fishingCatchesTable)
+    .where(where);
+  const rows = await db
+    .select({
+      id: fishingCatchesTable.id,
+      speciesId: fishingCatchesTable.speciesId,
+      speciesName: fishSpeciesTable.name,
+      anglerUserId: fishingCatchesTable.anglerUserId,
+      anglerName: fishingUsersTable.displayName,
+      createdByUserId: fishingCatchesTable.createdByUserId,
+      caughtAt: fishingCatchesTable.caughtAt,
+      latitude: fishingCatchesTable.latitude,
+      longitude: fishingCatchesTable.longitude,
+      weightGrams: fishingCatchesTable.weightGrams,
+      lengthMm: fishingCatchesTable.lengthMm,
+      girthMm: fishingCatchesTable.girthMm,
+      baitOrLure: fishingCatchesTable.baitOrLure,
+      technique: fishingCatchesTable.technique,
+      notes: fishingCatchesTable.notes,
+      catchAndRelease: fishingCatchesTable.catchAndRelease,
+      photoPath: fishingCatchesTable.photoPath,
+      createdAt: fishingCatchesTable.createdAt,
+      updatedAt: fishingCatchesTable.updatedAt,
+    })
+    .from(fishingCatchesTable)
+    .innerJoin(fishSpeciesTable, eq(fishSpeciesTable.id, fishingCatchesTable.speciesId))
+    .innerJoin(fishingUsersTable, eq(fishingUsersTable.id, fishingCatchesTable.anglerUserId))
+    .where(where)
+    .orderBy(desc(fishingCatchesTable.caughtAt))
+    .limit(params.data.limit ?? 100)
+    .offset(params.data.offset ?? 0);
+
+  res.json(
+    ListCatchesResponse.parse({
+      catches: rows.map((row) => ({
+        id: row.id,
+        speciesId: row.speciesId,
+        speciesName: row.speciesName,
+        anglerUserId: row.anglerUserId,
+        anglerName: row.anglerName,
+        createdByUserId: row.createdByUserId,
+        caughtAt: row.caughtAt,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        weightLb: row.weightGrams === null ? null : row.weightGrams / 453.59237,
+        lengthIn: row.lengthMm === null ? null : row.lengthMm / 25.4,
+        girthIn: row.girthMm === null ? null : row.girthMm / 25.4,
+        baitOrLure: row.baitOrLure,
+        technique: row.technique,
+        notes: row.notes,
+        catchAndRelease: row.catchAndRelease,
+        photoPath: row.photoPath,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      })),
+      total: countResult?.total ?? 0,
+    }),
+  );
+});
+
+router.post("/catches", async (req, res): Promise<void> => {
+  const parsed = CreateCatchBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const currentUser = await ensureFishingUser(req);
+  const userId = getSignedInUserId(req);
+  if (!currentUser || !userId) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  const context = await findUserGroup(userId);
+  if (!context) {
+    res.status(404).json({ error: "Create or join a fishing group first" });
+    return;
+  }
+  const body = parsed.data;
+  if (!validCoordinatePair(body.latitude, body.longitude)) {
+    res.status(400).json({ error: "Latitude and longitude must both be set or both be blank" });
+    return;
+  }
+  if (!validPhotoPath(body.photoPath)) {
+    res.status(400).json({ error: "Photo path is invalid" });
+    return;
+  }
+  if (!(await isActiveSpecies(body.speciesId))) {
+    res.status(400).json({ error: "Species is not available" });
+    return;
+  }
+  if (!(await isGroupAngler(context.group.id, body.anglerUserId))) {
+    res.status(400).json({ error: "Angler must be a member of this group" });
+    return;
+  }
+
+  const [saved] = await db
+    .insert(fishingCatchesTable)
+    .values({
+      groupId: context.group.id,
+      speciesId: body.speciesId,
+      anglerUserId: body.anglerUserId,
+      caughtAt: toDate(body.caughtAt),
+      latitude: body.latitude ?? null,
+      longitude: body.longitude ?? null,
+      weightGrams: poundsToGrams(body.weightLb),
+      lengthMm: inchesToMillimeters(body.lengthIn),
+      girthMm: inchesToMillimeters(body.girthIn),
+      baitOrLure: body.baitOrLure ?? null,
+      technique: body.technique ?? null,
+      notes: body.notes ?? null,
+      catchAndRelease: body.catchAndRelease ?? null,
+      photoPath: body.photoPath ?? null,
+      createdByUserId: userId,
+    })
+    .returning({ id: fishingCatchesTable.id });
+  const record = saved ? await getCatchForGroup(context.group.id, saved.id) : null;
+  if (!record) {
+    res.status(500).json({ error: "Could not read the saved catch" });
+    return;
+  }
+  res.status(201).json(CreateCatchResponse.parse(record));
+});
+
+router.get("/catches/:catchId", async (req, res): Promise<void> => {
+  const params = GetCatchParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const userId = getSignedInUserId(req);
+  const context = userId ? await findUserGroup(userId) : null;
+  if (!context) {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+  const record = await getCatchForGroup(context.group.id, params.data.catchId);
+  if (!record) {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+  res.json(GetCatchResponse.parse(record));
+});
+
+router.patch("/catches/:catchId", async (req, res): Promise<void> => {
+  const params = UpdateCatchParams.safeParse(req.params);
+  const parsed = UpdateCatchBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const userId = getSignedInUserId(req);
+  const context = userId ? await findUserGroup(userId) : null;
+  if (!context || !userId) {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+  const [existing] = await db
+    .select()
+    .from(fishingCatchesTable)
+    .where(and(eq(fishingCatchesTable.id, params.data.catchId), eq(fishingCatchesTable.groupId, context.group.id)))
+    .limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+  if (existing.createdByUserId !== userId && context.membership.role === "member") {
+    res.status(403).json({ error: "You can only edit catches you recorded" });
+    return;
+  }
+  const body = parsed.data;
+  const latitude = hasField(body, "latitude") ? body.latitude : existing.latitude;
+  const longitude = hasField(body, "longitude") ? body.longitude : existing.longitude;
+  if (!validCoordinatePair(latitude, longitude)) {
+    res.status(400).json({ error: "Latitude and longitude must both be set or both be blank" });
+    return;
+  }
+  if (hasField(body, "speciesId") && body.speciesId && !(await isActiveSpecies(body.speciesId))) {
+    res.status(400).json({ error: "Species is not available" });
+    return;
+  }
+  if (hasField(body, "anglerUserId") && body.anglerUserId && !(await isGroupAngler(context.group.id, body.anglerUserId))) {
+    res.status(400).json({ error: "Angler must be a member of this group" });
+    return;
+  }
+  if (hasField(body, "photoPath") && !validPhotoPath(body.photoPath)) {
+    res.status(400).json({ error: "Photo path is invalid" });
+    return;
+  }
+
+  const update: Partial<typeof fishingCatchesTable.$inferInsert> = {
+    updatedAt: new Date(),
+  };
+  if (hasField(body, "speciesId") && body.speciesId !== undefined) update.speciesId = body.speciesId;
+  if (hasField(body, "anglerUserId") && body.anglerUserId !== undefined) update.anglerUserId = body.anglerUserId;
+  if (hasField(body, "caughtAt") && body.caughtAt !== undefined) update.caughtAt = toDate(body.caughtAt);
+  if (hasField(body, "latitude") || hasField(body, "longitude")) {
+    update.latitude = latitude;
+    update.longitude = longitude;
+  }
+  if (hasField(body, "weightLb") && body.weightLb !== undefined) update.weightGrams = poundsToGrams(body.weightLb);
+  if (hasField(body, "lengthIn") && body.lengthIn !== undefined) update.lengthMm = inchesToMillimeters(body.lengthIn);
+  if (hasField(body, "girthIn") && body.girthIn !== undefined) update.girthMm = inchesToMillimeters(body.girthIn);
+  if (hasField(body, "baitOrLure") && body.baitOrLure !== undefined) update.baitOrLure = body.baitOrLure;
+  if (hasField(body, "technique") && body.technique !== undefined) update.technique = body.technique;
+  if (hasField(body, "notes") && body.notes !== undefined) update.notes = body.notes;
+  if (hasField(body, "catchAndRelease") && body.catchAndRelease !== undefined) update.catchAndRelease = body.catchAndRelease;
+  if (hasField(body, "photoPath") && body.photoPath !== undefined) update.photoPath = body.photoPath;
+  await db
+    .update(fishingCatchesTable)
+    .set(update)
+    .where(eq(fishingCatchesTable.id, existing.id));
+
+  const record = await getCatchForGroup(context.group.id, existing.id);
+  if (!record) {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+  res.json(UpdateCatchResponse.parse(record));
+});
+
+router.delete("/catches/:catchId", async (req, res): Promise<void> => {
+  const params = DeleteCatchParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const userId = getSignedInUserId(req);
+  const context = userId ? await findUserGroup(userId) : null;
+  if (!context || !userId) {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+  const [existing] = await db
+    .select({ id: fishingCatchesTable.id, createdByUserId: fishingCatchesTable.createdByUserId })
+    .from(fishingCatchesTable)
+    .where(and(eq(fishingCatchesTable.id, params.data.catchId), eq(fishingCatchesTable.groupId, context.group.id)))
+    .limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+  if (existing.createdByUserId !== userId && context.membership.role === "member") {
+    res.status(403).json({ error: "You can only delete catches you recorded" });
+    return;
+  }
+  await db.delete(fishingCatchesTable).where(eq(fishingCatchesTable.id, existing.id));
+  res.status(204).end();
+});
+
+async function isActiveSpecies(speciesId: string): Promise<boolean> {
+  const [species] = await db
+    .select({ id: fishSpeciesTable.id })
+    .from(fishSpeciesTable)
+    .where(and(eq(fishSpeciesTable.id, speciesId), eq(fishSpeciesTable.active, true)))
+    .limit(1);
+  return Boolean(species);
+}
+
+async function isGroupAngler(groupId: string, userId: string): Promise<boolean> {
+  const [member] = await db
+    .select({ id: fishingGroupMembersTable.id })
+    .from(fishingGroupMembersTable)
+    .where(and(eq(fishingGroupMembersTable.groupId, groupId), eq(fishingGroupMembersTable.userId, userId)))
+    .limit(1);
+  return Boolean(member);
+}
+
+function validPhotoPath(path: string | null | undefined): boolean {
+  return path == null || (path.startsWith("/objects/uploads/") && !path.includes(".."));
+}
+
+function toDate(value: string | Date): Date {
+  return value instanceof Date ? value : new Date(value);
+}
+
+function hasField<K extends string>(value: object, key: K): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+export default router;

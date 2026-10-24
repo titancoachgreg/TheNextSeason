@@ -1,0 +1,1 @@
+- [React version changes in Vite](react-vite-react-version-cache.md) — align React and React DOM, then clear the artifact's Vite cache after version changes.

@@ -1,45 +1,55 @@
-# [Project name]
+# Smith Mountain Lake Fishing Tracker
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A private, mobile-first fishing logbook for groups sharing catches and fishing locations on Smith Mountain Lake, Virginia.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- The managed `artifacts/smith-mountain-fishing: web` workflow serves the React app.
+- The managed `artifacts/api-server: API Server` workflow serves the shared Express API.
+- `pnpm --filter @workspace/smith-mountain-fishing run typecheck` — check the frontend.
+- `pnpm --filter @workspace/api-server run typecheck` — check the API.
+- `pnpm --filter @workspace/api-server run test` — run measurement and coordinate validation tests.
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API types after editing `lib/api-spec/openapi.yaml`.
+- `pnpm --filter @workspace/db run push` — apply schema changes to the development database.
+- Replit provisions `DATABASE_URL`, Clerk credentials, and App Storage configuration; keep their values in managed secrets.
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- pnpm workspace, React + TypeScript + Vite + Tailwind
+- Shared Express 5 API server
+- PostgreSQL + Drizzle ORM
+- Clerk authentication with same-origin session cookies
+- Leaflet and OpenStreetMap
+- Private Replit App Storage for catch photos
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/smith-mountain-fishing` — responsive map, catch log, history, detail, stats, group setup, and settings UI
+- `artifacts/api-server/src/routes` — authenticated group, catch, statistics, and photo operations
+- `lib/api-spec/openapi.yaml` — API contract source of truth
+- `lib/db/src/schema` — normalized tables and indexes
+- `README.md` — setup, commands, and current MVP limits
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Server requests derive identity from Clerk and scope group records on the server; the browser cannot select another group's data by changing a request parameter.
+- Measurements are persisted in grams and millimeters and converted at the API boundary.
+- A photo path is only served when a catch in the viewer's group references it; uploaded image bytes are not stored in PostgreSQL.
+- The initial account model supports one group membership per user to keep the MVP's group selection unambiguous.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
+Members can create or join a group, place catch locations on the lake map, record species and measurements, attach a photo, and browse shared catch history and statistics. The group dataset is private by default.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- The public `/` route is available without login. Catch and group endpoints require an active Clerk session.
+- `GET /api/groups/current` and group catch/stat routes return 404 until the user creates or joins a group.
+- Group invite codes are case-insensitive. Rotating a code invalidates the previous one.
+- Catch coordinates must both be present or both be null.
+- A user's development Clerk account is separate from the production account store.
 
 ## Pointers
 
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See `.local/skills/pnpm-workspace/SKILL.md` for workspace and package conventions.
+- See `README.md` for the project commands and MVP scope.

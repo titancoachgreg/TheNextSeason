@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Private fishing logbook API for Smith Mountain Lake groups
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: fishing
+    description: Authenticated fishing group, catch, map, and summary operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,303 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /me:
+    get:
+      operationId: getMe
+      tags: [fishing]
+      summary: Get the signed-in user's profile and groups
+      responses:
+        "200":
+          description: Current user and group memberships
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /groups:
+    post:
+      operationId: createGroup
+      tags: [fishing]
+      summary: Create a fishing group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupInput"
+      responses:
+        "201":
+          description: Created fishing group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /groups/join:
+    post:
+      operationId: joinGroup
+      tags: [fishing]
+      summary: Join an existing group using its invite code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinGroupInput"
+      responses:
+        "200":
+          description: Joined group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /groups/current:
+    get:
+      operationId: getCurrentGroup
+      tags: [fishing]
+      summary: Get the selected group and its authorized members
+      responses:
+        "200":
+          description: Current group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /groups/current/invite:
+    post:
+      operationId: rotateGroupInvite
+      tags: [fishing]
+      summary: Rotate the group's invite code (owner/admin only)
+      responses:
+        "200":
+          description: Updated invite code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /groups/current/members/{memberId}:
+    delete:
+      operationId: removeGroupMember
+      tags: [fishing]
+      summary: Remove a group member (owner/admin only)
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Member removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /species:
+    get:
+      operationId: listSpecies
+      tags: [fishing]
+      summary: List active fish species
+      responses:
+        "200":
+          description: Active species
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Species"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /catches:
+    get:
+      operationId: listCatches
+      tags: [fishing]
+      summary: List the current group's catches
+      parameters:
+        - in: query
+          name: speciesId
+          schema:
+            type: string
+        - in: query
+          name: anglerUserId
+          schema:
+            type: string
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Group catches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatchListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createCatch
+      tags: [fishing]
+      summary: Record a catch in the current group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatchInput"
+      responses:
+        "201":
+          description: Saved catch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Catch"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /catches/{catchId}:
+    parameters:
+      - in: path
+        name: catchId
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCatch
+      tags: [fishing]
+      summary: Get a catch from the current group
+      responses:
+        "200":
+          description: Catch details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Catch"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateCatch
+      tags: [fishing]
+      summary: Edit a catch (owner/admin or original creator)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatchUpdate"
+      responses:
+        "200":
+          description: Updated catch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Catch"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteCatch
+      tags: [fishing]
+      summary: Delete a catch (owner/admin or original creator)
+      responses:
+        "204":
+          description: Catch deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /stats/summary:
+    get:
+      operationId: getSummary
+      tags: [fishing]
+      summary: Get current group and signed-in angler statistics
+      responses:
+        "200":
+          description: Catch totals and personal bests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Summary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [fishing]
+      summary: Request a private image upload URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadRequest"
+      responses:
+        "200":
+          description: Upload URL and private object path
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +332,219 @@ components:
           type: string
       required:
         - status
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+    UserProfile:
+      type: object
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        email: { type: string }
+        imageUrl: { type: ["string", "null"] }
+      required: [id, displayName, email, imageUrl]
+    Group:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        inviteCode: { type: string }
+        role: { type: string, enum: [owner, admin, member] }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, inviteCode, role, createdAt]
+    GroupMember:
+      type: object
+      properties:
+        userId: { type: string }
+        displayName: { type: string }
+        role: { type: string, enum: [owner, admin, member] }
+        joinedAt: { type: string, format: date-time }
+      required: [userId, displayName, role, joinedAt]
+    GroupDetail:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        inviteCode: { type: string }
+        role: { type: string, enum: [owner, admin, member] }
+        createdAt: { type: string, format: date-time }
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/GroupMember" }
+      required: [id, name, inviteCode, role, createdAt, members]
+    Membership:
+      type: object
+      properties:
+        groupId: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [owner, admin, member] }
+      required: [groupId, name, role]
+    MeResponse:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/UserProfile" }
+        groups:
+          type: array
+          items: { $ref: "#/components/schemas/Membership" }
+      required: [user, groups]
+    GroupInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+      required: [name]
+    JoinGroupInput:
+      type: object
+      properties:
+        inviteCode: { type: string, minLength: 6, maxLength: 32 }
+      required: [inviteCode]
+    InviteResponse:
+      type: object
+      properties:
+        inviteCode: { type: string }
+      required: [inviteCode]
+    Species:
+      type: object
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        name: { type: string }
+      required: [id, slug, name]
+    Catch:
+      type: object
+      properties:
+        id: { type: string }
+        speciesId: { type: string }
+        speciesName: { type: string }
+        anglerUserId: { type: string }
+        anglerName: { type: string }
+        createdByUserId: { type: string }
+        caughtAt: { type: string, format: date-time }
+        latitude: { type: ["number", "null"] }
+        longitude: { type: ["number", "null"] }
+        weightLb: { type: ["number", "null"] }
+        lengthIn: { type: ["number", "null"] }
+        girthIn: { type: ["number", "null"] }
+        baitOrLure: { type: ["string", "null"] }
+        technique: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        catchAndRelease: { type: ["boolean", "null"] }
+        photoPath: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required:
+        - id
+        - speciesId
+        - speciesName
+        - anglerUserId
+        - anglerName
+        - createdByUserId
+        - caughtAt
+        - latitude
+        - longitude
+        - weightLb
+        - lengthIn
+        - girthIn
+        - baitOrLure
+        - technique
+        - notes
+        - catchAndRelease
+        - photoPath
+        - createdAt
+        - updatedAt
+    CatchInput:
+      type: object
+      properties:
+        speciesId: { type: string }
+        anglerUserId: { type: string }
+        caughtAt: { type: string, format: date-time }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        weightLb: { type: ["number", "null"], minimum: 0, maximum: 2000 }
+        lengthIn: { type: ["number", "null"], minimum: 0, maximum: 1000 }
+        girthIn: { type: ["number", "null"], minimum: 0, maximum: 1000 }
+        baitOrLure: { type: ["string", "null"], maxLength: 160 }
+        technique: { type: ["string", "null"], maxLength: 160 }
+        notes: { type: ["string", "null"], maxLength: 4000 }
+        catchAndRelease: { type: ["boolean", "null"] }
+        photoPath: { type: ["string", "null"], maxLength: 500 }
+      required: [speciesId, anglerUserId, caughtAt]
+    CatchUpdate:
+      type: object
+      properties:
+        speciesId: { type: string }
+        anglerUserId: { type: string }
+        caughtAt: { type: string, format: date-time }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        weightLb: { type: ["number", "null"], minimum: 0, maximum: 2000 }
+        lengthIn: { type: ["number", "null"], minimum: 0, maximum: 1000 }
+        girthIn: { type: ["number", "null"], minimum: 0, maximum: 1000 }
+        baitOrLure: { type: ["string", "null"], maxLength: 160 }
+        technique: { type: ["string", "null"], maxLength: 160 }
+        notes: { type: ["string", "null"], maxLength: 4000 }
+        catchAndRelease: { type: ["boolean", "null"] }
+        photoPath: { type: ["string", "null"], maxLength: 500 }
+    CatchListResponse:
+      type: object
+      properties:
+        catches:
+          type: array
+          items: { $ref: "#/components/schemas/Catch" }
+        total: { type: integer }
+      required: [catches, total]
+    Summary:
+      type: object
+      properties:
+        totalCatches: { type: integer }
+        speciesCount: { type: integer }
+        anglerCount: { type: integer }
+        measuredWeightAverageLb: { type: ["number", "null"] }
+        measuredLengthAverageIn: { type: ["number", "null"] }
+        heaviestCatch:
+          oneOf:
+            - $ref: "#/components/schemas/Catch"
+            - type: "null"
+        longestCatch:
+          oneOf:
+            - $ref: "#/components/schemas/Catch"
+            - type: "null"
+        personalCatchCount: { type: integer }
+      required: [totalCatches, speciesCount, anglerCount, measuredWeightAverageLb, measuredLengthAverageIn, heaviestCatch, longestCatch, personalCatchCount]
+    UploadRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 240 }
+        size: { type: integer, minimum: 1, maximum: 10485760 }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp, image/heic] }
+      required: [name, size, contentType]
+    UploadResponse:
+      type: object
+      properties:
+        uploadURL: { type: string, format: uri }
+        objectPath: { type: string }
+      required: [uploadURL, objectPath]
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Not authorized for this action
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Resource not found in the current group
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
 

@@ -1,0 +1,282 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { ClerkProvider, SignIn, SignUp, Show, useClerk, useUser } from "@clerk/react";
+import { publishableKeyFromHost } from "@clerk/react/internal";
+import { shadcn } from "@clerk/themes";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import NotFound from "@/pages/not-found";
+import {
+  getHealthCheckQueryKey, useHealthCheck, getGetMeQueryKey, getGetCurrentGroupQueryKey, getListCatchesQueryKey, getListSpeciesQueryKey,
+  getGetCatchQueryKey, getGetSummaryQueryKey, useGetMe, useGetCurrentGroup, useListCatches,
+  useListSpecies, useCreateGroup, useJoinGroup, useRotateGroupInvite, useCreateCatch,
+  useGetCatch, useUpdateCatch, useDeleteCatch, useGetSummary, useRequestUploadUrl, useRemoveGroupMember,
+} from "@workspace/api-client-react";
+import { Route, Switch, Link, Redirect, useLocation, Router as WouterRouter } from "wouter";
+import {
+  Anchor, ArrowDown, ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight,
+  CircleHelp, Compass, Copy, Fish, Gauge, History, ImagePlus, LogOut, MapPin, Menu,
+  Plus, RefreshCw, Settings, Share2, ShieldCheck, SlidersHorizontal, Sparkles, Users,
+  Weight, X, Ruler, Waves, CalendarDays, Crosshair, Trash2, Pencil, Search, Camera,
+} from "lucide-react";
+
+const queryClient = new QueryClient();
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+if (!clerkPubKey) throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY in .env file");
+function stripBase(path: string) { return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || "/" : path; }
+const appearance = {
+  theme: shadcn, cssLayerName: "clerk",
+  options: { logoPlacement: "inside" as const, logoLinkUrl: basePath || "/", logoImageUrl: `${window.location.origin}${basePath}/logo.svg` },
+  variables: {
+    colorPrimary: "#176b70", colorForeground: "#17343e", colorMutedForeground: "#61797c",
+    colorDanger: "#b74f42", colorBackground: "#fffdf7", colorInput: "#f4f4ed",
+    colorInputForeground: "#17343e", colorNeutral: "#bdcfca", fontFamily: "DM Sans, sans-serif", borderRadius: "0.7rem",
+  },
+  elements: {
+    rootBox: "w-full flex justify-center", cardBox: "bg-[#fffdf7] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl",
+    card: "!shadow-none !border-0 !bg-transparent !rounded-none", footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
+    headerTitle: "text-[#17343e] font-bold", headerSubtitle: "text-[#61797c]", socialButtonsBlockButtonText: "text-[#17343e] font-semibold",
+    formFieldLabel: "text-[#17343e] font-semibold", footerActionLink: "text-[#176b70] font-bold", footerActionText: "text-[#61797c]",
+    dividerText: "text-[#61797c]", identityPreviewEditButton: "text-[#176b70]", formFieldSuccessText: "text-[#176b70]",
+    alertText: "text-[#17343e]", logoBox: "rounded-xl", logoImage: "max-h-10", socialButtonsBlockButton: "border-[#bdcfca] rounded-lg",
+    formButtonPrimary: "bg-[#176b70] hover:bg-[#10585d] rounded-lg font-bold", formFieldInput: "bg-[#f4f4ed] border-[#bdcfca] rounded-lg text-[#17343e]",
+    footerAction: "text-[#61797c]", dividerLine: "bg-[#bdcfca]", alert: "rounded-lg", otpCodeFieldInput: "rounded-lg",
+    formFieldRow: "gap-2", main: "gap-4",
+  },
+};
+
+type CatchRecord = { id:string; speciesId:string; speciesName:string; anglerUserId:string; anglerName:string; caughtAt:string; latitude:number|null; longitude:number|null; weightLb:number|null; lengthIn:number|null; girthIn:number|null; baitOrLure:string|null; technique:string|null; notes:string|null; catchAndRelease:boolean|null; photoPath:string|null };
+type CatchDraft = { speciesId:string; caughtAt:string; latitude:string; longitude:string; weightLb:string; lengthIn:string; girthIn:string; baitOrLure:string; technique:string; notes:string; catchAndRelease:boolean; photoPath:string };
+const blankDraft: CatchDraft = { speciesId:"", caughtAt:new Date().toISOString().slice(0,16), latitude:"", longitude:"", weightLb:"", lengthIn:"", girthIn:"", baitOrLure:"", technique:"", notes:"", catchAndRelease:true, photoPath:"" };
+const draftKey = "sml-catch-draft";
+const formatDate = (value:string) => new Date(value).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+const valueOrDash = (v:number|null|undefined,unit:string) => v == null ? "—" : `${v} ${unit}`;
+const imageUrl = (path:string|null|undefined) => path ? `/api/storage${path}` : "";
+
+function RoutedErrorBoundary({children}:{children:ReactNode}) {
+  const [location] = useLocation();
+  return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
+}
+function Button({children,onClick,href,variant="solid",className="",disabled=false,type="button"}:{children:ReactNode;onClick?:()=>void;href?:string;variant?:"solid"|"outline"|"quiet"|"danger";className?:string;disabled?:boolean;type?:"button"|"submit"}) {
+  const cls=`btn btn-${variant} ${className}`;
+  return href ? <Link href={href} className={cls} data-testid="link-action">{children}</Link> : <button type={type} disabled={disabled} onClick={onClick} className={cls} data-testid="button-action">{children}</button>;
+}
+function Brand({inverse=false}:{inverse?:boolean}) { return <Link href="/" className={`brand ${inverse?"brand-inverse":""}`} data-testid="link-home"><span className="brand-mark"><Waves size={21}/></span><span>Smith Mountain<span className="brand-sub">FISHING LOGBOOK</span></span></Link>; }
+function Shell({children,title,eyebrow}:{children:ReactNode;title:string;eyebrow?:string}) {
+  const [open,setOpen]=useState(false);
+  const {signOut}=useClerk();
+  const nav=[["/map","Lake map",Compass],["/history","Catch history",History],["/stats","Group stats",BarChart3],["/settings","Group settings",Settings]] as const;
+  return <div className="app-shell">
+    <aside className={`sidebar ${open?"sidebar-open":""}`}>
+      <div className="sidebar-top"><Brand inverse/><button className="mobile-close" onClick={()=>setOpen(false)} aria-label="Close menu"><X/></button></div>
+      <div className="lake-tag"><span className="live-dot"/> SMITH MOUNTAIN LAKE</div>
+      <nav className="side-nav">{nav.map(([path,label,Icon])=><Link key={path} href={path} className={`nav-item ${window.location.pathname.endsWith(path)? "nav-active":""}`} onClick={()=>setOpen(false)} data-testid={`nav-${label.toLowerCase().replaceAll(" ","-")}`}><Icon size={19}/><span>{label}</span><ChevronRight size={15} className="nav-arrow"/></Link>)}</nav>
+      <div className="sidebar-bottom">
+        <Link href="/catch/new" className="sidebar-log" data-testid="link-log-catch"><Plus size={19}/> Log a catch <span>+</span></Link>
+        <div className="sidebar-note"><Anchor size={17}/><span>Every day on the water<br/><strong>becomes part of the story.</strong></span></div>
+        <button className="logout-link" onClick={()=>signOut({redirectUrl:basePath||"/"})} data-testid="button-sign-out"><LogOut size={16}/> Sign out</button>
+      </div>
+    </aside>
+    {open&&<button className="scrim" onClick={()=>setOpen(false)} aria-label="Close navigation"/>}
+    <main className="main-area">
+      <header className="topbar"><button onClick={()=>setOpen(true)} className="menu-toggle" aria-label="Open navigation"><Menu/></button><div className="crumb"><span>Smith Mountain Lake</span><ChevronRight size={14}/><strong>{title}</strong></div><div className="top-actions"><span className="weather-pill"><span className="sun-dot"/> ON THE WATER</span><Link href="/catch/new" className="top-log" data-testid="link-quick-log"><Plus size={17}/> <span>Log catch</span></Link></div></header>
+      <div className="page-content">{eyebrow&&<div className="page-eyebrow">{eyebrow}</div>}{children}</div>
+    </main>
+  </div>;
+}
+function PageHeader({kicker,title,description,action}:{kicker:string;title:string;description:string;action?:ReactNode}) {return <div className="page-heading"><div><div className="kicker">{kicker}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>;}
+function Notice({children,kind="info"}:{children:ReactNode;kind?:"info"|"error"|"success"}) {return <div className={`notice notice-${kind}`} role="status">{kind==="error"?<CircleHelp size={18}/>:kind==="success"?<Check size={18}/>:<Waves size={18}/>}<span>{children}</span></div>;}
+function ErrorState({retry}:{retry:()=>void}) {return <div className="empty-state"><div className="empty-icon"><RefreshCw/></div><h3>Couldn’t load this water</h3><p>Check your connection and give it another try.</p><Button variant="outline" onClick={retry}><RefreshCw size={16}/> Try again</Button></div>;}
+function LoadingRows() {return <div className="skeleton-list" aria-label="Loading catches">{[1,2,3].map(n=><div className="skeleton-row" key={n}><i/><span/><span/><b/></div>)}</div>;}
+
+function Landing() {
+  const {isSignedIn}=useUser();
+  const {data:me}=useGetMe();
+  const health=useHealthCheck({query:{queryKey:getHealthCheckQueryKey(),retry:1}});
+  if(isSignedIn) return <Redirect to={me?.groups?.length?"/map":"/group/setup"}/>;
+  return <div className="landing">
+    <header className="landing-nav"><Brand/><div className="landing-nav-right"><a href="#how-it-works">How it works</a><Link href="/sign-in" className="nav-signin" data-testid="link-sign-in">Sign in <ArrowRight size={15}/></Link></div></header>
+    <section className="hero">
+      <div className="hero-copy"><div className="overline"><span className="live-dot"/> YOUR CREW. YOUR LAKE. YOUR LOGBOOK.</div><h1>Good days<br/>don't <em>disappear.</em></h1><p className="hero-intro">A shared fishing log for the people you fish with. Every catch, every cove, every story—right where it happened.</p><div className="hero-actions"><Link href="/sign-up" className="btn btn-solid btn-large" data-testid="link-get-started">Start your logbook <ArrowRight size={18}/></Link><Link href="/sign-in" className="text-link" data-testid="link-existing-user">Already have a logbook? Sign in</Link></div><div className="trust-line"><ShieldCheck size={16}/> Private to your group. Always.</div></div>
+      <div className="hero-art" aria-label="Illustrated Smith Mountain Lake at sunrise"><div className="art-stamp">SML<br/><small>37°06′ N</small></div><div className="sun-disc"/><div className="mountain mountain-back"/><div className="mountain mountain-front"/><div className="water-lines"><i/><i/><i/><i/><i/></div><div className="art-boat"><span/></div><div className="art-caption"><span>SMITH MOUNTAIN LAKE</span><b>Virginia, USA</b></div></div>
+    </section>
+    <section className="landing-stats"><div><strong>One</strong><span>shared family log</span></div><div><strong>Every</strong><span>catch remembered</span></div><div><strong>Right here</strong><span>on Smith Mountain Lake</span></div><div className="stat-health"><span className={health.isError?"health-down":"health-up"}/>{health.isLoading?"Checking the water...":health.isError?"Service unavailable":"All systems ready"}</div></section>
+    <section className="story-section" id="how-it-works"><div className="story-mark"><Fish size={31}/></div><div><div className="kicker">A BETTER KIND OF FISHING LOG</div><h2>Made for the ride home.<br/><em>And the stories after.</em></h2></div><p>Quick to use with wet hands. Easy to share around the dock. Private to your crew, so the spots and the stories stay yours.</p></section>
+    <section className="how-section"><div className="how-heading"><div className="kicker">THREE SIMPLE THINGS</div><h2>From first cast<br/>to family lore.</h2></div><div className="how-steps"><article><span>01</span><MapPin/><h3>Drop a pin</h3><p>Mark the cove or point where it happened on a real lake map.</p></article><article><span>02</span><Fish/><h3>Log the catch</h3><p>Species, size, lure, angler. Capture the details while they’re fresh.</p></article><article><span>03</span><Users/><h3>Keep it together</h3><p>Your group’s catches and milestones in one private place.</p></article></div></section>
+    <section className="landing-cta"><div><div className="kicker">THE NEXT ONE’S YOURS</div><h2>Make this one<br/><em>easy to remember.</em></h2></div><Link href="/sign-up" className="btn btn-cream btn-large">Create a group logbook <ArrowRight size={18}/></Link></section>
+    <footer className="landing-footer"><Brand inverse/><span>A private logbook for life on Smith Mountain Lake.</span><span>Made for the people who fish together.</span></footer>
+  </div>;
+}
+
+function HomeMap() {
+  const {data:me}=useGetMe(); const {data:group}=useGetCurrentGroup({query:{queryKey:getGetCurrentGroupQueryKey(),enabled:!!me?.groups?.length}});
+  const catches=useListCatches({limit:100}); const summary=useGetSummary();
+  return <Shell title="Lake map"><section className="welcome-row"><div><div className="kicker">YOUR GROUP’S WATER</div><h1>Good morning{me?.user?.displayName?`, ${me.user.displayName.split(" ")[0]}`:""}.</h1><p>{group?.name??"Your shared Smith Mountain Lake logbook"}</p></div><div className="welcome-actions"><Button href="/history" variant="outline"><History size={16}/> All catches</Button><Button href="/catch/new"><Plus size={18}/> Log a catch</Button></div></section>
+    <div className="dashboard-grid"><section className="map-panel"><div className="panel-head"><div><div className="kicker">THE LAKE, TOGETHER</div><h2>Catch map</h2></div><Link href="/map" className="panel-link">Explore map <ArrowRight size={15}/></Link></div><MapSurface catches={catches.data?.catches??[]} compact/><div className="map-footer"><span><i className="map-dot"/> {catches.data?.total??0} catches plotted</span><span>Smith Mountain Lake, VA</span></div></section>
+      <section className="side-column"><div className="stat-feature"><div className="stat-feature-top"><span>YOUR CREW HAS LOGGED</span><Fish size={20}/></div><strong>{summary.data?.totalCatches??"—"}</strong><span>catches on the lake</span><div className="feature-bottom"><span><Users size={15}/> {summary.data?.anglerCount??"—"} anglers</span><span>{summary.data?.speciesCount??"—"} species</span></div></div>
+        <div className="recent-panel"><div className="panel-head"><div><div className="kicker">LATEST ON THE WATER</div><h2>Recent catches</h2></div><Link href="/history" className="panel-link">View all <ArrowRight size={15}/></Link></div>{catches.isLoading?<LoadingRows/>:catches.isError?<ErrorState retry={()=>catches.refetch()}/>:catches.data?.catches.length?<CatchList catches={catches.data.catches.slice(0,4)}/>:<EmptyCatches/>}</div></section></div>
+    <div className="tip-strip"><Sparkles size={18}/><span><strong>Every catch makes the map better.</strong> Log your first one and start building your crew’s lake story.</span><Button variant="quiet" href="/catch/new">Log a catch <ArrowRight size={15}/></Button></div>
+  </Shell>;
+}
+function MapSurface({catches,compact=false,onPick}:{catches:CatchRecord[];compact?:boolean;onPick?:(lat:number,lng:number)=>void}) {
+  const center={lat:37.073,lng:-79.604}, z=11;
+  const world=(lat:number,lng:number)=>{const n=2**z;return {x:(lng+180)/360*n*256,y:(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n*256}};
+  const cp=world(center.lat,center.lng);
+  const width=compact?660:1200,height=compact?340:580, scale=compact?.75:1;
+  const originX=cp.x-width/(2*scale),originY=cp.y-height/(2*scale);
+  const tiles=[] as {key:string;x:number;y:number;url:string}[];
+  for(let x=Math.floor(originX/256);x<Math.floor((originX+width/scale)/256)+1;x++)for(let y=Math.floor(originY/256);y<Math.floor((originY+height/scale)/256)+1;y++)tiles.push({key:`${x}-${y}`,x:x*256-originX,y:y*256-originY,url:`https://tile.openstreetmap.org/${z}/${(x%2**z+2**z)%2**z}/${y}.png`});
+  const position=(lat:number,lng:number)=>{const p=world(lat,lng);return {left:(p.x-originX)*scale,top:(p.y-originY)*scale}};
+  return <div className={`map-surface ${compact?"map-compact":""}`} onClick={e=>{if(!onPick)return;const r=e.currentTarget.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;const wx=originX+x/scale,wy=originY+y/scale;const n=2**z;const lng=wx/(n*256)*360-180;const q=Math.PI-2*Math.PI*wy/(n*256);const lat=180/Math.PI*Math.atan(0.5*(Math.exp(q)-Math.exp(-q)));onPick(lat,lng)}} role={onPick?"button":undefined} aria-label={onPick?"Tap map to mark catch location":"Smith Mountain Lake catch map"} data-testid="map-canvas">
+    {tiles.map(t=><img className="map-tile" key={t.key} src={t.url} alt="" draggable="false" style={{left:t.x*scale,top:t.y*scale,width:256*scale,height:256*scale}} loading="lazy"/>)}
+    {catches.map((c,i)=>c.latitude!=null&&c.longitude!=null?<Link key={c.id} href={`/catch/${c.id}`} className="catch-pin" title={`${c.speciesName} · ${c.anglerName}`} style={{...position(c.latitude,c.longitude),animationDelay:`${i*35}ms`}} data-testid={`map-catch-${c.id}`}><Fish size={compact?12:15}/></Link>:null)}
+    <div className="map-label map-label-one">Hales Ford Bridge</div><div className="map-label map-label-two">Smith Mountain</div>
+    {onPick&&<div className="map-prompt"><Crosshair size={15}/> Tap the map to place your catch</div>}
+    <div className="map-attribution">© OpenStreetMap contributors</div>
+  </div>;
+}
+function EmptyCatches() {return <div className="empty-inline"><div className="empty-icon"><Fish/></div><div><h3>Nothing logged yet</h3><p>The best stories start with a first catch.</p></div><Button href="/catch/new"><Plus size={16}/> Log first catch</Button></div>;}
+function CatchList({catches}:{catches:CatchRecord[]}) {return <div className="catch-list">{catches.map(c=><Link className="catch-row" key={c.id} href={`/catch/${c.id}`} data-testid={`catch-row-${c.id}`}><div className="catch-avatar"><Fish size={18}/></div><div className="catch-main"><strong>{c.speciesName}</strong><span>{c.anglerName} · {formatDate(c.caughtAt)}</span></div><div className="catch-measure">{c.weightLb!=null?<><strong>{c.weightLb} lb</strong><span>{c.lengthIn!=null?`${c.lengthIn} in`: "weight"}</span></>:<span>{c.lengthIn!=null?`${c.lengthIn} in`:"—"}</span>}</div><ChevronRight size={17}/></Link>)}</div>;}
+
+function MapPage() {
+  const [filter,setFilter]=useState("");const params=useMemo(()=>({limit:200,...(filter?{speciesId:filter}:{})}),[filter]);
+  const q=useListCatches(params);const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});
+  return <Shell title="Lake map"><PageHeader kicker="SMITH MOUNTAIN LAKE · VIRGINIA" title="The catch map" description="Every pin is a story your crew can come back to." action={<Button href="/catch/new"><Plus size={18}/> Log a catch</Button>}/>
+    <div className="filter-bar"><div className="filter-label"><SlidersHorizontal size={17}/> Map catches</div><label className="select-wrap"><span className="sr-only">Filter by species</span><select value={filter} onChange={e=>setFilter(e.target.value)} data-testid="select-map-species"><option value="">All species</option>{species.data?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><ChevronDown size={15}/></label><span className="filter-count">{q.data?.total??"—"} {q.data?.total===1?"catch":"catches"}</span></div>
+    {q.isLoading?<div className="map-loading"><span/><span/><span/></div>:q.isError?<ErrorState retry={()=>q.refetch()}/>:<div className="large-map-wrap"><MapSurface catches={q.data?.catches??[]}/><div className="map-key"><span><i/> Group catch</span><span><MapPin size={15}/> Tap a pin to see details</span></div></div>}
+  </Shell>;
+}
+
+function CatchForm({initial,onSave,saveLabel,loading}:{initial?:CatchDraft;onSave:(draft:CatchDraft)=>void;saveLabel:string;loading:boolean}) {
+  const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});const [draft,setDraft]=useState<CatchDraft>(()=>initial??(JSON.parse(localStorage.getItem(draftKey)||"null")||blankDraft));
+  const [uploading,setUploading]=useState(false);const [photoError,setPhotoError]=useState("");const requestUpload=useRequestUploadUrl();
+  useEffect(()=>{if(!initial)localStorage.setItem(draftKey,JSON.stringify(draft))},[draft,initial]);
+  const set=(key:keyof CatchDraft,value:string|boolean)=>setDraft(d=>({...d,[key]:value}));
+  const onFile=async(file?:File)=>{if(!file)return;setPhotoError("");if(file.size>10485760){setPhotoError("Choose a photo under 10 MB.");return;}if(!["image/jpeg","image/png","image/webp","image/heic"].includes(file.type)){setPhotoError("Use a JPEG, PNG, WebP, or HEIC photo.");return;}setUploading(true);try{const response=await requestUpload.mutateAsync({data:{name:file.name,size:file.size,contentType:file.type as "image/jpeg"|"image/png"|"image/webp"|"image/heic"}});const put=await fetch(response.uploadURL,{method:"PUT",headers:{"Content-Type":file.type},body:file});if(!put.ok)throw new Error("Upload didn’t finish");set("photoPath",response.objectPath)}catch{setPhotoError("Photo upload failed. Try again when you have signal.");}finally{setUploading(false)}};
+  const submit=(e:FormEvent)=>{e.preventDefault();if(!draft.speciesId)return;onSave(draft)};
+  return <form className="catch-form" onSubmit={submit}>
+    <div className="form-section"><div className="form-section-head"><span className="form-step">01</span><div><h2>The catch</h2><p>Start with what you landed.</p></div></div>
+      <label className="field"><span>Species <b>Required</b></span><select required value={draft.speciesId} onChange={e=>set("speciesId",e.target.value)} data-testid="select-catch-species"><option value="">Choose a species</option>{species.data?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <div className="field-grid"><label className="field"><span>Angler</span><input value="Me" disabled aria-label="Angler is signed-in user"/></label><label className="field"><span>Date & time</span><input type="datetime-local" value={draft.caughtAt} onChange={e=>set("caughtAt",e.target.value)} data-testid="input-caught-at"/></label></div>
+      <div className="field-grid three"><label className="field"><span>Weight <small>lb</small></span><input type="number" min="0" step=".1" placeholder="0.0" value={draft.weightLb} onChange={e=>set("weightLb",e.target.value)} data-testid="input-weight"/></label><label className="field"><span>Length <small>in</small></span><input type="number" min="0" step=".1" placeholder="0.0" value={draft.lengthIn} onChange={e=>set("lengthIn",e.target.value)} data-testid="input-length"/></label><label className="field"><span>Girth <small>in</small></span><input type="number" min="0" step=".1" placeholder="0.0" value={draft.girthIn} onChange={e=>set("girthIn",e.target.value)} data-testid="input-girth"/></label></div>
+      <label className="release-toggle"><input type="checkbox" checked={draft.catchAndRelease} onChange={e=>set("catchAndRelease",e.target.checked)}/><span className="toggle-visual"/><span><strong>Catch & release</strong><small>Returned safely to the lake</small></span></label>
+    </div>
+    <div className="form-section"><div className="form-section-head"><span className="form-step">02</span><div><h2>Where it happened</h2><p>Drop a pin if you remember the spot.</p></div></div>
+      <MapSurface catches={[]} onPick={(lat,lng)=>{set("latitude",lat.toFixed(6));set("longitude",lng.toFixed(6))}}/>
+      <div className="coordinates-row"><MapPin size={16}/>{draft.latitude&&draft.longitude?<><span>{Number(draft.latitude).toFixed(4)}°, {Number(draft.longitude).toFixed(4)}°</span><button type="button" onClick={()=>{set("latitude","");set("longitude","")}}>Clear pin</button></>:<span>No spot marked yet</span>}</div>
+    </div>
+    <div className="form-section"><div className="form-section-head"><span className="form-step">03</span><div><h2>The details</h2><p>The little things make the story.</p></div></div>
+      <div className="field-grid"><label className="field"><span>Bait or lure</span><input maxLength={160} placeholder="e.g. green pumpkin jig" value={draft.baitOrLure} onChange={e=>set("baitOrLure",e.target.value)} data-testid="input-bait"/></label><label className="field"><span>Technique</span><input maxLength={160} placeholder="e.g. slow-rolled near points" value={draft.technique} onChange={e=>set("technique",e.target.value)} data-testid="input-technique"/></label></div>
+      <label className="field"><span>Notes</span><textarea maxLength={4000} rows={4} placeholder="Weather, company, the one that got away..." value={draft.notes} onChange={e=>set("notes",e.target.value)} data-testid="input-notes"/></label>
+      <label className="photo-picker"><input type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={e=>void onFile(e.target.files?.[0])} data-testid="input-photo"/><span className="photo-icon">{uploading?<RefreshCw className="spin"/>:<ImagePlus/>}</span><span><strong>{uploading?"Saving your photo…":draft.photoPath?"Photo added":"Add a photo"}</strong><small>{draft.photoPath?"Stored with this catch":"JPEG, PNG, WebP or HEIC · max 10 MB"}</small></span><Camera size={18}/></label>{photoError&&<p className="field-error">{photoError}</p>}
+    </div>
+    <div className="form-submit"><span><ShieldCheck size={16}/> Shared privately with your group</span><Button type="submit" disabled={loading||!draft.speciesId||uploading}>{loading?<><RefreshCw className="spin"/> Saving catch</>:<><Check size={18}/>{saveLabel}</>}</Button></div>
+  </form>;
+}
+function CatchNew() {
+  const [location,setLocation]=useLocation();const create=useCreateCatch();const {data:me}=useGetMe();
+  const save=(d:CatchDraft)=>{create.mutate({data:{speciesId:d.speciesId,anglerUserId:me?.user.id??"",caughtAt:new Date(d.caughtAt).toISOString(),latitude:d.latitude?Number(d.latitude):null,longitude:d.longitude?Number(d.longitude):null,weightLb:d.weightLb?Number(d.weightLb):null,lengthIn:d.lengthIn?Number(d.lengthIn):null,girthIn:d.girthIn?Number(d.girthIn):null,baitOrLure:d.baitOrLure||null,technique:d.technique||null,notes:d.notes||null,catchAndRelease:d.catchAndRelease,photoPath:d.photoPath||null}},{onSuccess:async c=>{localStorage.removeItem(draftKey);await Promise.all([queryClient.invalidateQueries({queryKey:getListCatchesQueryKey()}),queryClient.invalidateQueries({queryKey:getGetSummaryQueryKey()})]);setLocation(`/catch/${c.id}`)}})};
+  return <Shell title="Log a catch"><Link href="/map" className="back-link"><ArrowLeft size={16}/> Back to the lake</Link><PageHeader kicker="THE QUICK LOG" title="Log a catch" description="A few details now. A story for later."/><div className="quick-entry-layout"><div className="quick-form-card"><CatchForm onSave={save} saveLabel="Save catch" loading={create.isPending}/></div><aside className="entry-aside"><div className="aside-quote"><span>“</span><p>The best catches are the ones you can still argue about years later.</p><small>KEEP THE DETAILS</small></div><div className="aside-note"><ShieldCheck/><div><strong>Just for your crew</strong><p>Your catches and locations are only shared with your group.</p></div></div><div className="aside-note"><Waves/><div><strong>Low signal? No problem.</strong><p>Your unfinished log stays saved on this device until you’re ready.</p></div></div></aside></div>{create.isError&&<Notice kind="error">Catch didn’t save. Your draft is safe—check your connection and try again.</Notice>}</Shell>;
+}
+
+function HistoryPage() {
+  const [speciesId,setSpeciesId]=useState("");const [angler,setAngler]=useState("");const [term,setTerm]=useState("");
+  const params=useMemo(()=>({limit:200,...speciesId?{speciesId}:{},...angler?{anglerUserId:angler}:{}}),[speciesId,angler]);
+  const q=useListCatches(params);const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});const people=useGetCurrentGroup();
+  const rows=(q.data?.catches??[]).filter(c=>`${c.speciesName} ${c.anglerName} ${c.notes??""}`.toLowerCase().includes(term.toLowerCase()));
+  return <Shell title="Catch history"><PageHeader kicker="YOUR GROUP’S LOGBOOK" title="Catch history" description="A running record of days spent on the water." action={<Button href="/catch/new"><Plus size={18}/> Log a catch</Button>}/>
+    <div className="history-toolbar"><label className="search-field"><Search size={17}/><input placeholder="Search catches, anglers, notes…" value={term} onChange={e=>setTerm(e.target.value)} data-testid="input-catch-search"/>{term&&<button onClick={()=>setTerm("")} aria-label="Clear search"><X size={15}/></button>}</label><label className="select-wrap"><select value={speciesId} onChange={e=>setSpeciesId(e.target.value)} data-testid="select-history-species"><option value="">All species</option>{species.data?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><ChevronDown size={15}/></label><label className="select-wrap"><select value={angler} onChange={e=>setAngler(e.target.value)} data-testid="select-history-angler"><option value="">All anglers</option>{people.data?.members?.map(m=><option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select><ChevronDown size={15}/></label></div>
+    {q.isLoading?<LoadingRows/>:q.isError?<ErrorState retry={()=>q.refetch()}/>:<div className="history-card"><div className="history-count"><span>{rows.length} {rows.length===1?"catch":"catches"}</span><span>Newest first <ArrowDown size={14}/></span></div>{rows.length?<CatchList catches={rows}/>:<EmptyCatches/>}</div>}
+  </Shell>;
+}
+
+function CatchDetail({id}:{id:string}) {
+  const [location,setLocation]=useLocation();const q=useGetCatch(id);const update=useUpdateCatch();const del=useDeleteCatch();const [editing,setEditing]=useState(false);const [confirm,setConfirm]=useState(false);
+  if(q.isLoading)return <Shell title="Catch details"><div className="detail-skeleton"><i/><i/><i/></div></Shell>;
+  if(q.isError||!q.data)return <Shell title="Catch details"><ErrorState retry={()=>q.refetch()}/></Shell>;
+  const c=q.data as CatchRecord;
+  const initial:CatchDraft={speciesId:c.speciesId,caughtAt:new Date(c.caughtAt).toISOString().slice(0,16),latitude:c.latitude?.toString()??"",longitude:c.longitude?.toString()??"",weightLb:c.weightLb?.toString()??"",lengthIn:c.lengthIn?.toString()??"",girthIn:c.girthIn?.toString()??"",baitOrLure:c.baitOrLure??"",technique:c.technique??"",notes:c.notes??"",catchAndRelease:c.catchAndRelease??false,photoPath:c.photoPath??""};
+  const save=(d:CatchDraft)=>update.mutate({catchId:id,data:{speciesId:d.speciesId,caughtAt:new Date(d.caughtAt).toISOString(),latitude:d.latitude?Number(d.latitude):null,longitude:d.longitude?Number(d.longitude):null,weightLb:d.weightLb?Number(d.weightLb):null,lengthIn:d.lengthIn?Number(d.lengthIn):null,girthIn:d.girthIn?Number(d.girthIn):null,baitOrLure:d.baitOrLure||null,technique:d.technique||null,notes:d.notes||null,catchAndRelease:d.catchAndRelease,photoPath:d.photoPath||null}},{onSuccess:()=>{void queryClient.invalidateQueries({queryKey:getGetCatchQueryKey(id)});setEditing(false)}});
+  return <Shell title="Catch details"><Link href="/history" className="back-link"><ArrowLeft size={16}/> All catches</Link>{editing?<><PageHeader kicker="EDIT CATCH" title="Update the details" description="Your changes will be shared with the group."/><div className="quick-form-card detail-edit"><CatchForm initial={initial} onSave={save} saveLabel="Save changes" loading={update.isPending}/></div></>:<><div className="detail-hero"><div className="detail-species-icon"><Fish size={34}/></div><div><div className="kicker">A CATCH WORTH KEEPING</div><h1>{c.speciesName}</h1><p>{c.anglerName} · {formatDate(c.caughtAt)}</p></div><div className="detail-buttons"><Button variant="outline" onClick={()=>setEditing(true)}><Pencil size={16}/> Edit</Button><Button variant="quiet" onClick={()=>setConfirm(true)}><Trash2 size={16}/> Delete</Button></div></div>
+      {c.photoPath&&<img className="catch-photo" src={imageUrl(c.photoPath)} alt={`${c.speciesName} catch`}/>}
+      <div className="detail-grid"><section className="detail-card"><div className="kicker">THE MEASUREMENTS</div><div className="measurement-grid"><div><Weight/><strong>{valueOrDash(c.weightLb,"lb")}</strong><span>Weight</span></div><div><Ruler/><strong>{valueOrDash(c.lengthIn,"in")}</strong><span>Length</span></div><div><Gauge/><strong>{valueOrDash(c.girthIn,"in")}</strong><span>Girth</span></div></div></section><section className="detail-card detail-story"><div className="kicker">THE STORY</div><p>{c.notes||"No notes added. Sometimes the catch says it all."}</p><div className="story-facts">{c.baitOrLure&&<span><b>On</b>{c.baitOrLure}</span>}{c.technique&&<span><b>Technique</b>{c.technique}</span>}{c.catchAndRelease&&<span><b>Released</b>Back to the lake</span>}</div></section></div>
+      {c.latitude!=null&&c.longitude!=null&&<div className="detail-map"><div className="kicker">WHERE IT HAPPENED</div><MapSurface catches={[c]}/></div>}
+      {confirm&&<div className="modal-backdrop"><div className="confirm-modal"><div className="confirm-icon"><Trash2/></div><h2>Delete this catch?</h2><p>This will remove it from your group’s logbook. This can’t be undone.</p><div><Button variant="outline" onClick={()=>setConfirm(false)}>Keep catch</Button><Button variant="danger" disabled={del.isPending} onClick={()=>del.mutate({catchId:id},{onSuccess:()=>{void queryClient.invalidateQueries({queryKey:getListCatchesQueryKey()});void queryClient.invalidateQueries({queryKey:getGetSummaryQueryKey()});setLocation("/history")}})}>{del.isPending?"Deleting…":"Delete catch"}</Button></div></div></div>}
+    </>}</Shell>;
+}
+
+function StatsPage() {
+  const q=useGetSummary();const catches=useListCatches({limit:200});
+  if(q.isLoading)return <Shell title="Group stats"><PageHeader kicker="THE SEASON IN NUMBERS" title="Group stats" description="Your crew’s days on Smith Mountain Lake."/><LoadingRows/></Shell>;
+  if(q.isError)return <Shell title="Group stats"><ErrorState retry={()=>q.refetch()}/></Shell>;
+  const s=q.data;const biggest=s?.heaviestCatch,longest=s?.longestCatch;
+  return <Shell title="Group stats"><PageHeader kicker="THE SEASON IN NUMBERS" title="Group stats" description="The moments, miles, and fish your crew has made together."/>
+    <section className="stats-hero"><div><div className="kicker">ALL TOGETHER, SO FAR</div><strong>{s?.totalCatches??0}</strong><span>catches in the logbook</span></div><div className="stats-hero-side"><div><Users/><strong>{s?.anglerCount??0}</strong><span>anglers</span></div><div><Fish/><strong>{s?.speciesCount??0}</strong><span>species</span></div></div></section>
+    <div className="stats-cards"><article className="metric-card"><div className="metric-icon"><Weight/></div><div className="kicker">AVERAGE WEIGHT</div><strong>{s?.measuredWeightAverageLb!=null?`${s.measuredWeightAverageLb.toFixed(1)} lb`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-ochre"><Ruler/></div><div className="kicker">AVERAGE LENGTH</div><strong>{s?.measuredLengthAverageIn!=null?`${s.measuredLengthAverageIn.toFixed(1)} in`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-rust"><Anchor/></div><div className="kicker">YOUR CATCHES</div><strong>{s?.personalCatchCount??0}</strong><span>logged by you</span></article></div>
+    <div className="record-grid"><RecordCard label="HEAVIEST CATCH" data={biggest} icon={<Weight/>}/><RecordCard label="LONGEST CATCH" data={longest} icon={<Ruler/>}/></div>
+    <section className="species-section"><div className="panel-head"><div><div className="kicker">SPECIES IN THE LOG</div><h2>What’s been biting</h2></div></div>{catches.isLoading?<LoadingRows/>:<SpeciesBreakdown catches={catches.data?.catches??[]}/>}</section>
+  </Shell>;
+}
+function RecordCard({label,data,icon}:{label:string;data?:CatchRecord|null;icon:ReactNode}) {return <div className="record-card"><div className="record-head"><span>{label}</span>{icon}</div>{data?<><strong>{data.speciesName}</strong><div className="record-value">{label.includes("HEAVIEST")?valueOrDash(data.weightLb,"lb"):valueOrDash(data.lengthIn,"in")}</div><span>{data.anglerName} · {formatDate(data.caughtAt)}</span></>:<div className="record-empty">Your next record is out there.</div>}</div>;}
+function SpeciesBreakdown({catches}:{catches:CatchRecord[]}) {const counts=Object.entries(catches.reduce<Record<string,number>>((acc,c)=>{acc[c.speciesName]=(acc[c.speciesName]??0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]);const max=counts[0]?.[1]??1;return counts.length?<div className="species-bars">{counts.slice(0,8).map(([name,count])=><div className="species-bar-row" key={name}><span>{name}</span><div><i style={{width:`${count/max*100}%`}}/></div><strong>{count}</strong></div>)}</div>:<EmptyCatches/>}
+
+function GroupSetup() {
+  const [mode,setMode]=useState<"create"|"join">("create");const [name,setName]=useState("");const [code,setCode]=useState("");const [err,setErr]=useState("");const [loc,setLoc]=useLocation();
+  const create=useCreateGroup();const join=useJoinGroup();
+  const submit=(e:FormEvent)=>{e.preventDefault();setErr("");if(mode==="create")create.mutate({data:{name:name.trim()}},{onSuccess:async()=>{await queryClient.invalidateQueries({queryKey:getGetMeQueryKey()});await queryClient.invalidateQueries({queryKey:getGetCurrentGroupQueryKey()});setLoc("/map")},onError:()=>setErr("Couldn’t create your group. Check the name and try again.")});else join.mutate({data:{inviteCode:code.trim()}},{onSuccess:async()=>{await queryClient.invalidateQueries({queryKey:getGetMeQueryKey()});await queryClient.invalidateQueries({queryKey:getGetCurrentGroupQueryKey()});setLoc("/map")},onError:()=>setErr("That code didn’t work. Check with the person who invited you.")})};
+  return <div className="setup-page"><header><Brand/><Link href="/map" className="back-link">Back to map</Link></header><div className="setup-body"><div className="setup-illustration"><div className="setup-sun"/><div className="setup-wave w1"/><div className="setup-wave w2"/><Fish size={38}/></div><div className="kicker">YOUR PEOPLE, YOUR LOGBOOK</div><h1>Make room for<br/><em>the whole crew.</em></h1><p className="setup-description">Create a private group for the people you fish with, or join one that’s already on the water.</p><div className="setup-tabs"><button className={mode==="create"?"selected":""} onClick={()=>setMode("create")} data-testid="tab-create-group"><Plus size={16}/> Create a group</button><button className={mode==="join"?"selected":""} onClick={()=>setMode("join")} data-testid="tab-join-group"><Users size={16}/> Join a group</button></div><form className="setup-form" onSubmit={submit}>{mode==="create"?<label className="field"><span>Give your crew a name</span><input minLength={2} maxLength={80} required placeholder="e.g. The Saturday Crew" value={name} onChange={e=>setName(e.target.value)} data-testid="input-group-name"/></label>:<label className="field"><span>Invite code</span><input minLength={6} maxLength={32} required placeholder="Enter your crew’s code" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} data-testid="input-invite-code"/></label>}
+    {err&&<Notice kind="error">{err}</Notice>}<Button type="submit" disabled={create.isPending||join.isPending}>{create.isPending||join.isPending?<RefreshCw className="spin"/>:mode==="create"?<Plus size={17}/>:<ArrowRight size={17}/>} {mode==="create"?"Create my group":"Join this group"}</Button></form><div className="setup-privacy"><ShieldCheck size={17}/><span>Your logbook is private to your group. No public pins, no strangers.</span></div></div><footer>SMITH MOUNTAIN LAKE · VIRGINIA</footer></div>;
+}
+function GroupSetupGate() {const {isSignedIn,isLoaded}=useUser();if(!isLoaded)return <div className="auth-loading"><span/></div>;return isSignedIn?<GroupSetup/>:<Redirect to="/sign-in"/>;}
+
+function SettingsPage() {
+  const q=useGetCurrentGroup();const me=useGetMe();const rotate=useRotateGroupInvite();const remove=useRemoveGroupMember();const [copied,setCopied]=useState(false);
+  const copy=async()=>{if(!q.data?.inviteCode)return;await navigator.clipboard.writeText(q.data.inviteCode);setCopied(true);window.setTimeout(()=>setCopied(false),2000)};
+  if(q.isLoading)return <Shell title="Group settings"><LoadingRows/></Shell>;
+  if(q.isError||!q.data)return <Shell title="Group settings"><div className="settings-empty"><div className="empty-icon"><Users/></div><h2>You’re not in a group yet</h2><p>Create a crew logbook or join with an invite code.</p><Button href="/group/setup">Set up your group <ArrowRight size={16}/></Button></div></Shell>;
+  const g=q.data;
+  return <Shell title="Group settings"><PageHeader kicker="YOUR PRIVATE CREW" title="Group settings" description="The people and details behind this logbook."/>
+    <div className="settings-grid"><section className="settings-card group-overview"><div className="settings-card-heading"><div className="settings-icon"><Users/></div><div><div className="kicker">THE LOGBOOK</div><h2>{g.name}</h2></div><span className="role-chip">{g.role}</span></div><div className="settings-detail"><span>Started</span><strong>{formatDate(g.createdAt)}</strong></div><div className="settings-detail"><span>Your role</span><strong>{g.role.charAt(0).toUpperCase()+g.role.slice(1)}</strong></div><p className="settings-footnote">Group names are set when a logbook is created.</p></section>
+      <section className="settings-card invite-card"><div className="settings-card-heading"><div className="settings-icon settings-icon-gold"><Share2/></div><div><div className="kicker">GROW THE CREW</div><h2>Invite someone</h2></div></div><p>Share this code with the people you fish with. It gives them access to your group logbook.</p><div className="invite-code">{g.inviteCode}</div><div className="invite-actions"><Button variant="outline" onClick={()=>void copy()}>{copied?<Check size={16}/>:<Copy size={16}/>} {copied?"Copied":"Copy code"}</Button>{["owner","admin"].includes(g.role)&&<Button variant="quiet" disabled={rotate.isPending} onClick={()=>rotate.mutate(undefined,{onSuccess:async()=>{await queryClient.invalidateQueries({queryKey:getGetCurrentGroupQueryKey()})}})}><RefreshCw size={15}/> Rotate code</Button>}</div>{rotate.isError&&<Notice kind="error">Couldn’t rotate the code. Try again.</Notice>}</section>
+      <section className="settings-card members-card"><div className="settings-card-heading"><div className="settings-icon settings-icon-blue"><Users/></div><div><div className="kicker">AT THE DOCK</div><h2>{g.members.length} {g.members.length===1?"member":"members"}</h2></div></div><div className="member-list">{g.members.map(m=><div className="member-row" key={m.userId}><div className="member-initial">{m.displayName.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()}</div><div><strong>{m.displayName}</strong><span>Joined {formatDate(m.joinedAt)}</span></div><span className={`role-chip role-${m.role}`}>{m.role}</span>{["owner","admin"].includes(g.role)&&m.role!=="owner"&&m.userId!==me.data?.user.id&&<button type="button" className="member-remove" aria-label={`Remove ${m.displayName}`} title={`Remove ${m.displayName}`} disabled={remove.isPending} onClick={()=>{if(window.confirm(`Remove ${m.displayName} from this group? They will lose access to its catches and locations.`)){remove.mutate({memberId:m.userId},{onSuccess:async()=>{await queryClient.invalidateQueries({queryKey:getGetCurrentGroupQueryKey()});await queryClient.invalidateQueries({queryKey:getListCatchesQueryKey()})}})}}}><Trash2 size={15}/></button>}</div>)}</div>{remove.isError&&<Notice kind="error">Couldn’t remove that member. Check your group permissions and try again.</Notice>}</section>
+    </div><div className="settings-privacy"><ShieldCheck size={19}/><div><strong>Private by design</strong><p>Only group members can view catches, notes, and fishing locations.</p></div></div>
+  </Shell>;
+}
+
+function Protected({children}:{children:ReactNode}) {
+  const {isSignedIn,isLoaded}=useUser();const me=useGetMe({query:{queryKey:getGetMeQueryKey(),enabled:isSignedIn}});
+  if(!isLoaded||isSignedIn&&me.isLoading)return <div className="auth-loading"><div className="brand-mark"><Waves/></div><span/></div>;
+  if(!isSignedIn)return <Redirect to="/sign-in"/>;
+  if(me.isError)return <div className="auth-loading"><Notice kind="error">Couldn’t load your profile. Please refresh to try again.</Notice></div>;
+  if(!me.data?.groups?.length)return <Redirect to="/group/setup"/>;
+  return <>{children}</>;
+}
+function LoginPage({signup=false}:{signup?:boolean}) {return <div className="auth-page"><div className="auth-side"><Brand inverse/><div className="auth-water"><div/><span>THE STORIES ARE BETTER<br/>WHEN THEY’RE SHARED.</span></div><p>For the ones who always say<br/>“one more cast.”</p></div><div className="auth-form-side"><Link href="/" className="back-link"><ArrowLeft size={16}/> Back to the lake</Link>{signup?<SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`}/>:<SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}/>}</div></div>}
+function ClerkCacheInvalidator() {const {addListener}=useClerk();const cache=useQueryClient();const prev=useMemo(()=>({id:undefined as string|null|undefined}),[]);useEffect(()=>addListener(({user})=>{const id=user?.id??null;if(prev.id!==undefined&&prev.id!==id)cache.clear();prev.id=id}),[addListener,cache,prev]);return null;}
+function AppRoutes() {
+  return <RoutedErrorBoundary><Switch>
+    <Route path="/sign-in/*?" component={()=> <LoginPage/>}/><Route path="/sign-up/*?" component={()=> <LoginPage signup/>}/>
+    <Route path="/" component={Landing}/>
+    <Route path="/group/setup" component={()=> <GroupSetupGate/>}/>
+    <Route path="/map" component={()=> <Protected><MapPage/></Protected>}/>
+    <Route path="/catch/new" component={()=> <Protected><CatchNew/></Protected>}/>
+    <Route path="/catch/:catchId">{p=><Protected><CatchDetail id={p.catchId}/></Protected>}</Route>
+    <Route path="/history" component={()=> <Protected><HistoryPage/></Protected>}/>
+    <Route path="/stats" component={()=> <Protected><StatsPage/></Protected>}/>
+    <Route path="/settings" component={()=> <Protected><SettingsPage/></Protected>}/>
+    <Route component={NotFound}/>
+  </Switch></RoutedErrorBoundary>;
+}
+function ProviderRoutes() {
+  const [,setLocation]=useLocation();
+  const routerPush=(to:string)=>setLocation(stripBase(to));
+  const routerReplace=(to:string)=>setLocation(stripBase(to),{replace:true});
+  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={appearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{signIn:{start:{title:"Welcome back to the water",subtitle:"Sign in to your crew’s logbook"}},signUp:{start:{title:"Start your shared logbook",subtitle:"Bring your fishing crew together"}}}} routerPush={routerPush} routerReplace={routerReplace}><ClerkCacheInvalidator/><AppRoutes/></ClerkProvider>;
+}
+function App() {
+  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><ProviderRoutes/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider>;
+}
+export default App;
