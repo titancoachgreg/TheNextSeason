@@ -329,6 +329,30 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /groups/current/backup:
+    get:
+      operationId: exportGroupBackup
+      tags: [fishing]
+      summary: Download catch records and saved locations for the selected group (owner only)
+      description: Read-only JSON snapshot. Includes all records, not just a filtered page. Photos are references only, not embedded files. Does not delete the group.
+      parameters:
+        - { name: groupId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: x-fishing-group-id, in: header, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Group backup; private and not cacheable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupBackup"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /groups/current:
     patch:
       operationId: renameCurrentGroup
@@ -916,6 +940,36 @@ components:
       required: [role]
       properties:
         role: { type: string, enum: [member, admin] }
+    GroupBackup:
+      type: object
+      required: [schemaVersion, exportedAt, group, catches, savedLocations]
+      properties:
+        schemaVersion: { type: integer, enum: [1] }
+        exportedAt: { type: string, format: date-time }
+        group:
+          type: object
+          required: [id, name, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            createdAt: { type: string, format: date-time }
+        catches:
+          type: array
+          items: { $ref: "#/components/schemas/GroupBackupCatch" }
+        savedLocations:
+          type: array
+          items: { $ref: "#/components/schemas/SavedLocation" }
+    GroupBackupCatch:
+      allOf:
+        - $ref: "#/components/schemas/Catch"
+        - type: object
+          required: [groupId, tripId, weightGrams, lengthMm, girthMm]
+          properties:
+            groupId: { type: string, format: uuid }
+            tripId: { type: ["string", "null"], format: uuid }
+            weightGrams: { type: ["integer", "null"], description: Original stored weight in grams }
+            lengthMm: { type: ["integer", "null"], description: Original stored length in millimeters }
+            girthMm: { type: ["integer", "null"], description: Original stored girth in millimeters }
     SavedLocationIcon:
       type: string
       enum: [pin, home, star, anchor, tent]

@@ -36,10 +36,12 @@ import type {
   CatchTimeline,
   CatchUpdate,
   Error,
+  ExportGroupBackupParams,
   ForbiddenResponse,
   GetCatchTimelineParams,
   GetSummaryParams,
   Group,
+  GroupBackup,
   GroupDeletionInput,
   GroupDeparture,
   GroupDepartureInput,
@@ -1344,6 +1346,115 @@ export const useJoinGroup = <TError = ErrorType<BadRequestResponse | Unauthorize
       > => {
       return useMutation(getJoinGroupMutationOptions(options), queryClient);
     }
+
+export const getExportGroupBackupUrl = (params: ExportGroupBackupParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/groups/current/backup?${stringifiedParams}` : `/api/groups/current/backup`
+}
+
+/**
+ * Read-only JSON snapshot. Includes all records, not just a filtered page. Photos are references only, not embedded files. Does not delete the group.
+ * @summary Download catch records and saved locations for the selected group (owner only)
+ */
+export const exportGroupBackup = async (params: ExportGroupBackupParams, options?: Parameters<typeof customFetch>[1]): Promise<GroupBackup> => {
+
+  return customFetch<GroupBackup>(getExportGroupBackupUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportGroupBackupQueryKey = (params?: ExportGroupBackupParams,) => {
+    return [
+    `/api/groups/current/backup`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportGroupBackupQueryOptions = <TData = Awaited<ReturnType<typeof exportGroupBackup>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(params: ExportGroupBackupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportGroupBackup>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportGroupBackupQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportGroupBackup>>> = ({ signal }) => exportGroupBackup(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportGroupBackup>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportGroupBackupQueryResult = NonNullable<Awaited<ReturnType<typeof exportGroupBackup>>>
+export type ExportGroupBackupQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+
+
+export function useExportGroupBackup<TData = Awaited<ReturnType<typeof exportGroupBackup>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+ params: ExportGroupBackupParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportGroupBackup>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportGroupBackup>>,
+          TError,
+          Awaited<ReturnType<typeof exportGroupBackup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportGroupBackup<TData = Awaited<ReturnType<typeof exportGroupBackup>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+ params: ExportGroupBackupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportGroupBackup>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportGroupBackup>>,
+          TError,
+          Awaited<ReturnType<typeof exportGroupBackup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportGroupBackup<TData = Awaited<ReturnType<typeof exportGroupBackup>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+ params: ExportGroupBackupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportGroupBackup>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Download catch records and saved locations for the selected group (owner only)
+ */
+
+export function useExportGroupBackup<TData = Awaited<ReturnType<typeof exportGroupBackup>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+ params: ExportGroupBackupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportGroupBackup>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportGroupBackupQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getRenameCurrentGroupUrl = () => {
 

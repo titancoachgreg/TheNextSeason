@@ -215,6 +215,78 @@ export interface GroupMemberRoleUpdate {
   role: GroupMemberRoleUpdateRole;
 }
 
+export type GroupBackupSchemaVersion = typeof GroupBackupSchemaVersion[keyof typeof GroupBackupSchemaVersion];
+
+
+export const GroupBackupSchemaVersion = {
+  NUMBER_1: 1,
+} as const;
+
+export type GroupBackupGroup = {
+  id: string;
+  name: string;
+  createdAt: string;
+};
+
+export interface Catch {
+  /**
+     * Number of fish of this species represented by this log entry.
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
+  id: string;
+  speciesId: string;
+  speciesName: string;
+  anglerUserId: string;
+  anglerName: string;
+  createdByUserId: string;
+  caughtAt: string;
+  /** @nullable */
+  latitude: number | null;
+  /** @nullable */
+  longitude: number | null;
+  /** @nullable */
+  weightLb: number | null;
+  /** @nullable */
+  lengthIn: number | null;
+  /** @nullable */
+  girthIn: number | null;
+  /** @nullable */
+  baitOrLure: string | null;
+  /** @nullable */
+  technique: string | null;
+  /** @nullable */
+  notes: string | null;
+  /** @nullable */
+  catchAndRelease: boolean | null;
+  /** @nullable */
+  photoPath: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GroupBackupCatch = Catch & ({
+  groupId: string;
+  /** @nullable */
+  tripId: string | null;
+  /**
+     * Original stored weight in grams
+     * @nullable
+     */
+  weightGrams: number | null;
+  /**
+     * Original stored length in millimeters
+     * @nullable
+     */
+  lengthMm: number | null;
+  /**
+     * Original stored girth in millimeters
+     * @nullable
+     */
+  girthMm: number | null;
+});
+
 export type SavedLocationIcon = typeof SavedLocationIcon[keyof typeof SavedLocationIcon];
 
 
@@ -246,6 +318,14 @@ export interface SavedLocation {
   createdByUserId: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface GroupBackup {
+  schemaVersion: GroupBackupSchemaVersion;
+  exportedAt: string;
+  group: GroupBackupGroup;
+  catches: GroupBackupCatch[];
+  savedLocations: SavedLocation[];
 }
 
 export interface SavedLocationInput {
@@ -409,44 +489,6 @@ export interface Species {
   id: string;
   slug: string;
   name: string;
-}
-
-export interface Catch {
-  /**
-     * Number of fish of this species represented by this log entry.
-     * @minimum 1
-     * @maximum 1000
-     */
-  quantity: number;
-  id: string;
-  speciesId: string;
-  speciesName: string;
-  anglerUserId: string;
-  anglerName: string;
-  createdByUserId: string;
-  caughtAt: string;
-  /** @nullable */
-  latitude: number | null;
-  /** @nullable */
-  longitude: number | null;
-  /** @nullable */
-  weightLb: number | null;
-  /** @nullable */
-  lengthIn: number | null;
-  /** @nullable */
-  girthIn: number | null;
-  /** @nullable */
-  baitOrLure: string | null;
-  /** @nullable */
-  technique: string | null;
-  /** @nullable */
-  notes: string | null;
-  /** @nullable */
-  catchAndRelease: boolean | null;
-  /** @nullable */
-  photoPath: string | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface CatchInput {
@@ -690,6 +732,10 @@ export type ResendGroupInvitation200 = {
 
 export type AcceptGroupInvitation200 = {
   groupId: string;
+};
+
+export type ExportGroupBackupParams = {
+groupId: string;
 };
 
 export type ListCatchesParams = {

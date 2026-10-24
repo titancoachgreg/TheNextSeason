@@ -224,6 +224,79 @@ export const JoinGroupResponse = zod.object({
 
 
 /**
+ * Read-only JSON snapshot. Includes all records, not just a filtered page. Photos are references only, not embedded files. Does not delete the group.
+ * @summary Download catch records and saved locations for the selected group (owner only)
+ */
+export const ExportGroupBackupQueryParams = zod.object({
+  "groupId": zod.coerce.string().uuid()
+})
+
+export const ExportGroupBackupHeader = zod.object({
+  "x-fishing-group-id": zod.string().uuid()
+})
+
+export const exportGroupBackupResponseCatchesItemOneQuantityMax = 1000;
+
+export const exportGroupBackupResponseSavedLocationsItemLatitudeMin = -90;
+export const exportGroupBackupResponseSavedLocationsItemLatitudeMax = 90;
+
+export const exportGroupBackupResponseSavedLocationsItemLongitudeMin = -180;
+export const exportGroupBackupResponseSavedLocationsItemLongitudeMax = 180;
+
+
+
+export const ExportGroupBackupResponse = zod.object({
+  "schemaVersion": zod.literal(1),
+  "exportedAt": zod.coerce.date(),
+  "group": zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "catches": zod.array(zod.object({
+  "quantity": zod.number().int().min(1).max(exportGroupBackupResponseCatchesItemOneQuantityMax).describe('Number of fish of this species represented by this log entry.'),
+  "id": zod.string(),
+  "speciesId": zod.string(),
+  "speciesName": zod.string(),
+  "anglerUserId": zod.string(),
+  "anglerName": zod.string(),
+  "createdByUserId": zod.string(),
+  "caughtAt": zod.coerce.date(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "weightLb": zod.number().nullable(),
+  "lengthIn": zod.number().nullable(),
+  "girthIn": zod.number().nullable(),
+  "baitOrLure": zod.string().nullable(),
+  "technique": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "catchAndRelease": zod.boolean().nullable(),
+  "photoPath": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "groupId": zod.string().uuid(),
+  "tripId": zod.string().uuid().nullable(),
+  "weightGrams": zod.number().int().nullable().describe('Original stored weight in grams'),
+  "lengthMm": zod.number().int().nullable().describe('Original stored length in millimeters'),
+  "girthMm": zod.number().int().nullable().describe('Original stored girth in millimeters')
+}))),
+  "savedLocations": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "groupId": zod.string().uuid(),
+  "name": zod.string(),
+  "notes": zod.string().nullable(),
+  "icon": zod.enum(['pin', 'home', 'star', 'anchor', 'tent']),
+  "latitude": zod.number().min(exportGroupBackupResponseSavedLocationsItemLatitudeMin).max(exportGroupBackupResponseSavedLocationsItemLatitudeMax),
+  "longitude": zod.number().min(exportGroupBackupResponseSavedLocationsItemLongitudeMin).max(exportGroupBackupResponseSavedLocationsItemLongitudeMax),
+  "createdByUserId": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary Rename the selected group (owner or admin)
  */
 export const renameCurrentGroupBodyNameMin = 2;

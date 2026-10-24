@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import groupInvitationsRouter from "./groupInvitations";
+import groupBackupRouter from "./groupBackup";
 import {
   CreateGroupBody,
   CreateGroupResponse,
@@ -36,6 +37,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 const router: IRouter = Router();
 router.use(requireAuth);
 router.use(groupInvitationsRouter);
+router.use(groupBackupRouter);
 
 const defaultSpecies = [
   ["Largemouth bass", "largemouth-bass"],

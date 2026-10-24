@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { after, before, test } from "node:test";
 import express from "express";
-import { LeaveCurrentGroupResponse } from "@workspace/api-zod";
+import { ExportGroupBackupResponse, LeaveCurrentGroupResponse } from "@workspace/api-zod";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   db, pool, fishingUsersTable as users, fishingGroupsTable as groups,
   fishingGroupMembersTable as members, fishingSavedLocationsTable as locations,
+  fishingCatchesTable as catches, fishSpeciesTable as species,
 } from "@workspace/db";
 import router from "./workspace";
 
@@ -20,6 +21,7 @@ const admin = `ownership-admin-${suffix}`;
 const outsider = `ownership-outsider-${suffix}`;
 const userIds = [owner, member, admin, outsider];
 const fixtureGroups: string[] = [];
+const fixtureSpecies: string[] = [];
 let server: ReturnType<ReturnType<typeof express>["listen"]>;
 let base: string;
 
@@ -46,10 +48,12 @@ after(async () => {
   if (server) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   try {
     if (fixtureGroups.length) {
+      await db.delete(catches).where(inArray(catches.groupId, fixtureGroups));
       await db.delete(locations).where(inArray(locations.groupId, fixtureGroups));
       await db.delete(members).where(inArray(members.groupId, fixtureGroups));
       await db.delete(groups).where(inArray(groups.id, fixtureGroups));
     }
+    if (fixtureSpecies.length) await db.delete(species).where(inArray(species.id, fixtureSpecies));
     await db.delete(users).where(inArray(users.id, userIds));
   } finally {
     await pool.end();
@@ -86,6 +90,73 @@ async function assertOwner(groupId: string, expected: string) {
   assert.equal(group.ownerUserId, expected);
   assert.deepEqual(owners.map(row => row.userId), [expected]);
 }
+
+test("backup is owner-only, explicitly selected, complete, and isolated from other groups", async () => {
+  const id = await fixture();
+  const other = await fixture();
+  const [fish] = await db.insert(species).values({ name: "Backup test fish", slug: `backup-${suffix}` }).returning();
+  fixtureSpecies.push(fish.id);
+  const caughtAt = new Date("2025-07-02T23:45:00-04:00");
+  await db.insert(catches).values([
+    { groupId: id, speciesId: fish.id, anglerUserId: member, createdByUserId: owner, caughtAt,
+      weightGrams: 1234, lengthMm: 432, girthMm: 210, latitude: 37.123456, longitude: -79.654321,
+      notes: "Comma, newline\nand unicode: 魚", catchAndRelease: false },
+    { groupId: id, speciesId: fish.id, anglerUserId: owner, createdByUserId: owner, caughtAt, quantity: 12 },
+    { groupId: other, speciesId: fish.id, anglerUserId: owner, createdByUserId: owner, caughtAt, notes: "OTHER GROUP SECRET" },
+  ]);
+  await db.insert(locations).values([
+    { groupId: id, name: "Backup spot", latitude: 37.222222, longitude: -79.333333, createdByUserId: member },
+    { groupId: other, name: "OTHER GROUP SECRET", latitude: 38, longitude: -80, createdByUserId: owner },
+  ]);
+  const action = `/backup?groupId=${id}`;
+  assert.equal((await request(id, action, null, undefined, "GET")).status, 401);
+  assert.equal((await request(id, action, outsider, undefined, "GET")).status, 404);
+  for (const actor of [admin, member]) {
+    assert.equal((await request(id, action, actor, undefined, "GET")).status, 403);
+  }
+  assert.equal((await request(id, action, owner, undefined, "GET", other)).status, 400);
+  assert.equal((await request(id, "/backup", owner, undefined, "GET")).status, 400);
+  assert.equal((await request(id, "/backup?groupId=invalid", owner, undefined, "GET")).status, 400);
+  const response = await request(id, action, owner, undefined, "GET");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.match(response.headers.get("content-disposition")!, /attachment;.*backup.json/);
+  const json = await response.json();
+  const backup = ExportGroupBackupResponse.parse(json);
+  assert.equal(backup.group.id, id);
+  assert.equal(backup.catches.length, 2);
+  assert.equal(backup.savedLocations.length, 1);
+  assert.ok(!JSON.stringify(json).includes("OTHER GROUP SECRET"));
+  assert.ok(!JSON.stringify(json).includes('"inviteCode"'));
+  const single = backup.catches.find(row => row.quantity === 1)!;
+  assert.equal(single.anglerUserId, member);
+  assert.equal(single.anglerName, "Ownership tester");
+  assert.equal(single.weightGrams, 1234);
+  assert.equal(single.lengthMm, 432);
+  assert.equal(single.girthMm, 210);
+  assert.equal(single.latitude, 37.123456);
+  assert.equal(single.longitude, -79.654321);
+  assert.equal(new Date(single.caughtAt).toISOString(), caughtAt.toISOString());
+  assert.equal(single.notes, "Comma, newline\nand unicode: 魚");
+  assert.equal(single.catchAndRelease, false);
+  const batch = backup.catches.find(row => row.quantity === 12)!;
+  assert.equal(batch.weightGrams, null);
+  assert.equal(batch.latitude, null);
+  assert.equal(backup.savedLocations[0].longitude, -79.333333);
+  // Export is read-only: the group and all its records still exist.
+  await assertOwner(id, owner);
+  assert.equal((await db.select().from(catches).where(eq(catches.groupId, id))).length, 2);
+  const emptyId = await fixture(false);
+  const empty = await request(emptyId, `/backup?groupId=${emptyId}`, owner, undefined, "GET");
+  assert.equal(empty.status, 200);
+  const emptyBackup = ExportGroupBackupResponse.parse(await empty.json());
+  assert.deepEqual(emptyBackup.catches, []);
+  assert.deepEqual(emptyBackup.savedLocations, []);
+  // Ownership changes apply to subsequent exports, not just cached context.
+  assert.equal((await request(id, "/ownership", owner, { groupId: id, memberId: member })).status, 204);
+  assert.equal((await request(id, action, owner, undefined, "GET")).status, 403);
+  assert.equal((await request(id, action, member, undefined, "GET")).status, 200);
+});
 
 test("leaving and transferring require sign-in, explicit group selection and membership", async () => {
   const id = await fixture();
