@@ -1,6 +1,6 @@
-# Smith Mountain Fishing Tracker
+# Fishing Logbook
 
-A private, shared fishing logbook for families and friend groups fishing Smith Mountain Lake, Virginia. The first version supports group access, an interactive lake map, catch logging, searchable history, catch photos, and group catch summaries.
+A private, shared fishing logbook for families and friend groups. The first supported lake is Smith Mountain Lake, Virginia; the app name and brand are not tied to one lake. The first version supports group access, an interactive lake map, catch logging, searchable history, catch photos, and group catch summaries.
 
 ## Start here
 
@@ -49,4 +49,4 @@ Catch weights are stored as grams and lengths/girths as millimeters; the API acc
 
 ## Current scope
 
-The first version gives each account one fishing-group membership. It stores one primary photo per catch. Fishing trips have a database model but no trip-management screens yet; multi-group switching, offline synchronization, GPS positioning, and advanced analytics remain follow-up work. No catch records or measurements are fabricated.
+Smith Mountain Lake is the current default; there is not yet a lake selector or lake-specific data model. The first version gives each account one fishing-group membership and stores one primary photo per catch. Fishing trips have a database model but no trip-management screens yet; multi-group switching, offline synchronization, GPS positioning, and advanced analytics remain follow-up work. No catch records or measurements are fabricated.

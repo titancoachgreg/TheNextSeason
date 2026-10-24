@@ -1,1 +1,2 @@
 - [React version changes in Vite](react-vite-react-version-cache.md) — align React and React DOM, then clear the artifact's Vite cache after version changes.
+- [Lake-neutral product direction](lake-neutral-product-direction.md) — brand the app as Fishing Logbook; Smith Mountain Lake is the first/default lake, not the product identity.

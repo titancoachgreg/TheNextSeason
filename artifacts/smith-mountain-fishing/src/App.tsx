@@ -64,7 +64,7 @@ function Button({children,onClick,href,variant="solid",className="",disabled=fal
   const cls=`btn btn-${variant} ${className}`;
   return href ? <Link href={href} className={cls} data-testid="link-action">{children}</Link> : <button type={type} disabled={disabled} onClick={onClick} className={cls} data-testid="button-action">{children}</button>;
 }
-function Brand({inverse=false}:{inverse?:boolean}) { return <Link href="/" className={`brand ${inverse?"brand-inverse":""}`} data-testid="link-home"><span className="brand-mark"><Waves size={21}/></span><span>Smith Mountain<span className="brand-sub">FISHING LOGBOOK</span></span></Link>; }
+function Brand({inverse=false}:{inverse?:boolean}) { return <Link href="/" className={`brand ${inverse?"brand-inverse":""}`} data-testid="link-home"><span className="brand-mark"><Waves size={21}/></span><span>Fishing<span className="brand-sub">LOGBOOK</span></span></Link>; }
 function Shell({children,title,eyebrow}:{children:ReactNode;title:string;eyebrow?:string}) {
   const [open,setOpen]=useState(false);
   const {signOut}=useClerk();

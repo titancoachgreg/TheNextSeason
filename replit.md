@@ -1,6 +1,6 @@
-# Smith Mountain Lake Fishing Tracker
+# Fishing Logbook
 
-A private, mobile-first fishing logbook for groups sharing catches and fishing locations on Smith Mountain Lake, Virginia.
+A private, mobile-first fishing logbook for groups sharing catches and fishing locations. Smith Mountain Lake is the first/default lake; keep the product branding lake-neutral as more lakes may be added.
 
 ## Run & Operate
 
@@ -39,7 +39,7 @@ A private, mobile-first fishing logbook for groups sharing catches and fishing l
 
 ## Product
 
-Members can create or join a group, place catch locations on the lake map, record species and measurements, attach a photo, and browse shared catch history and statistics. The group dataset is private by default.
+Members can create or join a group, place catch locations on the lake map, record species and measurements, attach a photo, and browse shared catch history and statistics. The group dataset is private by default. Smith Mountain Lake is currently the only supported lake.
 
 ## Gotchas
 
