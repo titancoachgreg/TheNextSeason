@@ -1,7 +1,7 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import type { Request, Response } from "express";
-import { and, eq } from "drizzle-orm";
-import { db, fishingGroupMembersTable, fishingGroupsTable, fishingUsersTable } from "@workspace/db";
+import { and, eq, sql } from "drizzle-orm";
+import { db, fishingAccountDeletionsTable, fishingGroupMembersTable, fishingGroupsTable, fishingUsersTable } from "@workspace/db";
 import type { FishingGroupMember, FishingUser } from "@workspace/db";
 
 export function getSignedInUserId(req: Request): string | undefined {
@@ -27,7 +27,12 @@ export async function ensureFishingUser(req: Request): Promise<FishingUser | nul
       .filter(Boolean)
       .join(" ");
   const imageUrl = identity.imageUrl ?? readString(claims.image_url) ?? readString(claims.picture) ?? null;
-  const [existingUser] = await db
+  return db.transaction(async tx => {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
+  const [deletion] = await tx.select({ id: fishingAccountDeletionsTable.userId }).from(fishingAccountDeletionsTable)
+    .where(eq(fishingAccountDeletionsTable.userId, userId)).limit(1);
+  if (deletion) return null;
+  const [existingUser] = await tx
     .select({ displayName: fishingUsersTable.displayName })
     .from(fishingUsersTable)
     .where(eq(fishingUsersTable.id, userId))
@@ -37,7 +42,7 @@ export async function ensureFishingUser(req: Request): Promise<FishingUser | nul
       ? claimDisplayName
       : existingUser?.displayName ?? "Angler";
 
-  const [user] = await db
+  const [user] = await tx
     .insert(fishingUsersTable)
     .values({ id: userId, displayName: displayName || "Angler", email, imageUrl })
     .onConflictDoUpdate({
@@ -50,6 +55,7 @@ export async function ensureFishingUser(req: Request): Promise<FishingUser | nul
     })
     .returning();
   return user ?? null;
+  });
 }
 
 export async function findUserGroup(

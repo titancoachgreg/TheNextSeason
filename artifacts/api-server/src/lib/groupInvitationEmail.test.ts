@@ -5,16 +5,18 @@ import { createGroupInvitationMessage, renderGroupInvitationEmail } from "./grou
 const invitation = {
   groupName: "The Weekend Crew",
   role: "member" as const,
-  inviteUrl: "https://example.com/group/accept?token=preview&source=email",
+  inviteUrl: "https://example.com/sign-in?invite=preview&source=email",
   expiresAt: new Date("2026-10-30T18:00:00Z"),
 };
 
 test("invitation includes branded HTML, role, expiry, join instructions and text fallback", () => {
   const email = renderGroupInvitationEmail(invitation);
-  for (const value of ["The Next Season", "FISHING", "The Weekend Crew", "Accept invitation", "Invited role: Member", "October 30, 2026", "UTC", "email address that received this invitation", "multiple groups"]) {
+  for (const value of ["The Next Season", "FISHING", "The Weekend Crew", "Sign in &amp; join the group", "Invited role: Member", "October 30, 2026", "UTC", "email address that received this invitation", "multiple groups"]) {
     assert.ok(email.html.includes(value), value);
   }
   assert.ok(email.text.includes(invitation.inviteUrl));
+  assert.ok(email.text.includes("code will be filled in automatically"));
+  assert.ok(email.html.includes("code will be filled in automatically"));
   assert.ok(email.text.includes("as a member"));
   assert.ok(email.text.includes("expires on"));
   assert.match(email.html, /max-width:600px/);

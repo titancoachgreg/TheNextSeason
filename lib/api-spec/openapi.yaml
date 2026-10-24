@@ -27,6 +27,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
   /me:
+    delete:
+      operationId: deleteAccount
+      tags: [fishing]
+      summary: Permanently delete the signed-in account and its personal fishing data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountDeletionConfirmation" }
+      responses:
+        "202":
+          description: Personal records removed; sign-in and photo cleanup queued durably
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountDeletionStatus" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Transfer ownership or delete owned groups first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
     get:
       operationId: getMe
       tags: [fishing]
@@ -502,6 +528,52 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /me/time-zone:
+    patch:
+      operationId: updateMyTimeZone
+      tags: [fishing]
+      summary: Save the signed-in user's IANA time zone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TimeZonePreference" }
+      responses:
+        "204":
+          description: Time zone saved
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /stats/timeline:
+    get:
+      operationId: getCatchTimeline
+      tags: [fishing]
+      summary: Count all selected-group catches over time in the user's time zone
+      parameters:
+        - in: query
+          name: anglerUserId
+          schema: { type: string }
+        - in: query
+          name: timeZone
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: period
+          schema: { type: string, enum: [30d, 90d, 365d, all], default: all }
+      responses:
+        "200":
+          description: Calendar-based catch totals including empty intervals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatchTimeline" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /stats/summary:
     get:
       operationId: getSummary
@@ -651,6 +723,39 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
 components:
   schemas:
+    TimeZonePreference:
+      type: object
+      required: [timeZone]
+      properties:
+        timeZone: { type: string, minLength: 1, maxLength: 64 }
+        onlyIfUnset: { type: boolean, default: false }
+    CatchTimeline:
+      type: object
+      required: [timeZone, period, interval, startDate, endDate, points]
+      properties:
+        timeZone: { type: string }
+        period: { type: string, enum: [30d, 90d, 365d, all] }
+        interval: { type: string, enum: [day, week, month, year] }
+        startDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', description: Local calendar date, not a UTC instant }
+        endDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', description: Inclusive local calendar date }
+        points:
+          type: array
+          items:
+            type: object
+            required: [date, count]
+            properties:
+              date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', description: Local calendar date of the bucket start }
+              count: { type: integer, minimum: 0 }
+    AccountDeletionConfirmation:
+      type: object
+      required: [confirmation]
+      properties:
+        confirmation: { type: string, enum: [DELETE] }
+    AccountDeletionStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [deletion_requested] }
     GroupInvitation:
       type: object
       required: [id, email, role, state, createdAt, lastSentAt, expiresAt, acceptedAt, revokedAt, resendAvailableAt]
@@ -698,14 +803,18 @@ components:
       required: [role]
       properties:
         role: { type: string, enum: [member, admin] }
+    SavedLocationIcon:
+      type: string
+      enum: [pin, home, star, anchor, tent]
     SavedLocation:
       type: object
-      required: [id, groupId, name, notes, latitude, longitude, createdByUserId, createdAt, updatedAt]
+      required: [id, groupId, name, notes, icon, latitude, longitude, createdByUserId, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         groupId: { type: string, format: uuid }
         name: { type: string }
         notes: { type: ["string", "null"] }
+        icon: { $ref: "#/components/schemas/SavedLocationIcon" }
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
         createdByUserId: { type: string }
@@ -717,6 +826,7 @@ components:
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
         notes: { type: ["string", "null"], maxLength: 500 }
+        icon: { $ref: "#/components/schemas/SavedLocationIcon" }
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
     SavedLocationUpdate:
@@ -725,6 +835,7 @@ components:
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
         notes: { type: ["string", "null"], maxLength: 500 }
+        icon: { $ref: "#/components/schemas/SavedLocationIcon" }
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
     HealthStatus:
@@ -747,7 +858,8 @@ components:
         displayName: { type: string }
         email: { type: string }
         imageUrl: { type: ["string", "null"] }
-      required: [id, displayName, email, imageUrl]
+        timeZone: { type: ["string", "null"] }
+      required: [id, displayName, email, imageUrl, timeZone]
     Group:
       type: object
       properties:

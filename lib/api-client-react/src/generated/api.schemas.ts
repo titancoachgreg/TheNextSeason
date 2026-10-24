@@ -5,6 +5,84 @@
  * Private fishing logbook API for Smith Mountain Lake groups
  * OpenAPI spec version: 0.1.0
  */
+export interface TimeZonePreference {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timeZone: string;
+  onlyIfUnset?: boolean;
+}
+
+export type CatchTimelinePeriod = typeof CatchTimelinePeriod[keyof typeof CatchTimelinePeriod];
+
+
+export const CatchTimelinePeriod = {
+  '30d': '30d',
+  '90d': '90d',
+  '365d': '365d',
+  all: 'all',
+} as const;
+
+export type CatchTimelineInterval = typeof CatchTimelineInterval[keyof typeof CatchTimelineInterval];
+
+
+export const CatchTimelineInterval = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+} as const;
+
+export type CatchTimelinePointsItem = {
+  /**
+     * Local calendar date of the bucket start
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  date: string;
+  /** @minimum 0 */
+  count: number;
+};
+
+export interface CatchTimeline {
+  timeZone: string;
+  period: CatchTimelinePeriod;
+  interval: CatchTimelineInterval;
+  /**
+     * Local calendar date
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  startDate: string;
+  /**
+     * Inclusive local calendar date
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  endDate: string;
+  points: CatchTimelinePointsItem[];
+}
+
+export type AccountDeletionConfirmationConfirmation = typeof AccountDeletionConfirmationConfirmation[keyof typeof AccountDeletionConfirmationConfirmation];
+
+
+export const AccountDeletionConfirmationConfirmation = {
+  DELETE: 'DELETE',
+} as const;
+
+export interface AccountDeletionConfirmation {
+  confirmation: AccountDeletionConfirmationConfirmation;
+}
+
+export type AccountDeletionStatusStatus = typeof AccountDeletionStatusStatus[keyof typeof AccountDeletionStatusStatus];
+
+
+export const AccountDeletionStatusStatus = {
+  deletion_requested: 'deletion_requested',
+} as const;
+
+export interface AccountDeletionStatus {
+  status: AccountDeletionStatusStatus;
+}
+
 export type GroupInvitationRole = typeof GroupInvitationRole[keyof typeof GroupInvitationRole];
 
 
@@ -99,12 +177,24 @@ export interface GroupMemberRoleUpdate {
   role: GroupMemberRoleUpdateRole;
 }
 
+export type SavedLocationIcon = typeof SavedLocationIcon[keyof typeof SavedLocationIcon];
+
+
+export const SavedLocationIcon = {
+  pin: 'pin',
+  home: 'home',
+  star: 'star',
+  anchor: 'anchor',
+  tent: 'tent',
+} as const;
+
 export interface SavedLocation {
   id: string;
   groupId: string;
   name: string;
   /** @nullable */
   notes: string | null;
+  icon: SavedLocationIcon;
   /**
      * @minimum -90
      * @maximum 90
@@ -131,6 +221,7 @@ export interface SavedLocationInput {
      * @nullable
      */
   notes?: string | null;
+  icon?: SavedLocationIcon;
   /**
      * @minimum -90
      * @maximum 90
@@ -154,6 +245,7 @@ export interface SavedLocationUpdate {
      * @nullable
      */
   notes?: string | null;
+  icon?: SavedLocationIcon;
   /**
      * @minimum -90
      * @maximum 90
@@ -180,6 +272,8 @@ export interface UserProfile {
   email: string;
   /** @nullable */
   imageUrl: string | null;
+  /** @nullable */
+  timeZone: string | null;
 }
 
 export type GroupRole = typeof GroupRole[keyof typeof GroupRole];
@@ -554,6 +648,25 @@ limit?: number;
  */
 offset?: number;
 };
+
+export type GetCatchTimelineParams = {
+anglerUserId?: string;
+/**
+ * @maxLength 64
+ */
+timeZone?: string;
+period?: GetCatchTimelinePeriod;
+};
+
+export type GetCatchTimelinePeriod = typeof GetCatchTimelinePeriod[keyof typeof GetCatchTimelinePeriod];
+
+
+export const GetCatchTimelinePeriod = {
+  '30d': '30d',
+  '90d': '90d',
+  '365d': '365d',
+  all: 'all',
+} as const;
 
 export type GetSummaryParams = {
 anglerUserId?: string;

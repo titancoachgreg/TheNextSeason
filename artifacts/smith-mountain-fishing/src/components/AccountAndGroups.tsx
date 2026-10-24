@@ -3,6 +3,8 @@ import { Link, useLocation } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetMe, type GroupInvitation } from "@workspace/api-client-react";
+import { TimeZoneSetting } from "./UserTimeZone";
+import { pendingInvitationKey, resolvePendingInvitation } from "@/lib/invitationContext";
 
 export const activeGroupKey = "tns.activeGroupId";
 const apiBase = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api`;
@@ -73,7 +75,9 @@ export function AccountCard() {
       <button className="account-action" disabled={busy} type="submit">{busy ? "Saving…" : "Save name"}</button>
     </form>
     {message && <p role="status">{message}</p>}
+    <TimeZoneSetting/>
     <button className="account-link" type="button" onClick={() => openUserProfile()}>Email & sign-in settings</button>
+    <Link href="/account#delete-account" className="account-link">Delete account…</Link>
   </section>;
 }
 
@@ -182,18 +186,25 @@ export function MemberRoleControl({ memberId, role }: { memberId: string; role: 
 }
 
 export function AcceptInvitationPage() {
-  const { isLoaded, isSignedIn } = useUser();
+  const { isLoaded, isSignedIn, user } = useUser();
+  const { signOut } = useClerk();
   const [, navigate] = useLocation();
-  const token = new URLSearchParams(window.location.search).get("token") || sessionStorage.getItem("tns.pendingInvite") || "";
+  const token = resolvePendingInvitation(window.location.search, sessionStorage.getItem(pendingInvitationKey)) || "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  if (token) sessionStorage.setItem("tns.pendingInvite", token);
+  useEffect(() => {
+    if (!token) sessionStorage.removeItem(pendingInvitationKey);
+    if (token && isLoaded && !isSignedIn) {
+      sessionStorage.setItem(pendingInvitationKey, token);
+      navigate(`/sign-in?invite=${encodeURIComponent(token)}`, { replace: true });
+    }
+  }, [token, isLoaded, isSignedIn, navigate]);
   const accept = async () => {
     setBusy(true); setError("");
     try {
       const result = await accountRequest("/groups/invitations/accept", { token });
       localStorage.setItem(activeGroupKey, result.groupId);
-      sessionStorage.removeItem("tns.pendingInvite");
+      sessionStorage.removeItem(pendingInvitationKey);
       window.location.assign(`${import.meta.env.BASE_URL.replace(/\/$/, "")}/map`);
     } catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
@@ -201,14 +212,23 @@ export function AcceptInvitationPage() {
   return <main className="invitation-page"><section className="settings-card">
     <h1>Join your fishing crew</h1>
     {!token ? <p>This invitation link is missing its code.</p> : !isLoaded ? <p>Loading your account…</p> : isSignedIn ? <>
-      <p>Accept the invitation with the email address it was sent to.</p>
+      <p>Your invitation code was filled in from your email. Confirm below to join the group.</p>
+      <label className="field"><span>Invitation code</span><input readOnly value={token} autoComplete="off" spellCheck={false} data-testid="input-invitation-code"/></label>
+      <p>Signed in as {user?.primaryEmailAddress?.emailAddress || "your current account"}. Use the email address that received the invitation.</p>
       <button className="account-action" disabled={busy} onClick={() => void accept()}>{busy ? "Joining…" : "Accept invitation"}</button>
+      <button className="account-link" disabled={busy} onClick={() => void signOut({ redirectUrl: `${import.meta.env.BASE_URL.replace(/\/$/, "")}/sign-in?invite=${encodeURIComponent(token)}` }).catch(() => setError("Couldn’t sign out. Please try again."))}>Use a different account</button>
+      <button className="account-link" disabled={busy} onClick={() => { sessionStorage.removeItem(pendingInvitationKey); navigate("/map"); }}>Not now</button>
     </> : <>
-      <p>Sign in or create an account using the email address that received this invitation.</p>
-      <button className="account-action" onClick={() => navigate("/sign-in")}>Sign in</button>
-      <button className="account-link" onClick={() => navigate("/sign-up")}>Create an account</button>
+      <p>Opening sign-in. Your invitation code will be filled in automatically.</p>
+      <Link href={`/sign-in?invite=${encodeURIComponent(token)}`}>Continue to sign in</Link>
     </>}
     {error && <p role="alert">{error}</p>}
     <Link href="/">The Next Season Fishing</Link>
   </section></main>;
+}
+
+export function GroupMapRequirement() {
+  const me = useGetMe();
+  if (!me.data || me.data.groups.length) return null;
+  return <aside className="group-map-requirement" role="status"><strong>A group is required to view the map.</strong> Create your own group or join one below to see catches and saved locations. If you received an invitation email, open its link to sign in with the code filled in for you.</aside>;
 }

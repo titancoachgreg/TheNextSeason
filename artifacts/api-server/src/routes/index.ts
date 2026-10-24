@@ -5,10 +5,12 @@ import catchesRouter from "./catches";
 import statsRouter from "./stats";
 import storageRouter from "./storage";
 import locationsRouter from "./locations";
+import accountRouter from "./account";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(accountRouter);
 router.use(workspaceRouter);
 router.use(catchesRouter);
 router.use(statsRouter);

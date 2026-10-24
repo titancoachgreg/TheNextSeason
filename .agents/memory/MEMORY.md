@@ -1,4 +1,8 @@
 - [React version changes in Vite](react-vite-react-version-cache.md) — align React and React DOM, then clear the artifact's Vite cache after version changes.
 - [Lake-neutral product direction](lake-neutral-product-direction.md) — brand the app as The Next Season Fishing; Smith Mountain Lake is the first/default lake.
 - [Group membership rules](group-membership-rules.md) — accounts can create a group and join others; only group admins invite new members or admins.
-- [Invitation delivery rules](invitation-delivery-rules.md) — deliberate link replacement, failed-attempt throttling, and provider-failure guarantees.
+- [Invitation delivery rules](invitation-delivery-rules.md) — sign-in/code handoff, deliberate link replacement, throttling, and provider-failure guarantees.
+- [Account deletion policy](account-deletion-policy.md) — delete the user's catches and photos rather than retaining them as “Deleted angler.”
+- [Clerk step-up testing](clerk-step-up-testing.md) — helper sign-in sessions may still require explicit factor verification for sensitive actions.
+- [Calendar dates and catch times](time-zone-calendar-dates.md) — date-only keys must stay strings; historical catch timestamps cannot safely be shifted in bulk.
+- [Map access and icons](map-access-and-icons.md) — explain group membership requirements; five saved-location icons, but catch markers are always fish.

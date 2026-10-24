@@ -16,6 +16,7 @@ export const fishingSavedLocationsTable = pgTable(
     groupId: uuid("group_id").notNull().references(() => fishingGroupsTable.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     notes: text("notes"),
+    icon: text("icon", { enum: ["pin", "home", "star", "anchor", "tent"] }).notNull().default("pin"),
     latitude: numeric("latitude", { precision: 9, scale: 6, mode: "number" }).notNull(),
     longitude: numeric("longitude", { precision: 9, scale: 6, mode: "number" }).notNull(),
     createdByUserId: text("created_by_user_id").notNull().references(() => fishingUsersTable.id),

@@ -54,6 +54,7 @@ router.post("/locations", async (req, res): Promise<void> => {
       groupId: context.group.id,
       name,
       notes: normalizeNotes(parsed.data.notes),
+      icon: parsed.data.icon ?? "pin",
       latitude: parsed.data.latitude,
       longitude: parsed.data.longitude,
       createdByUserId: userId,
@@ -104,6 +105,7 @@ router.patch("/locations/:locationId", async (req, res): Promise<void> => {
     .set({
       ...(name !== undefined ? { name } : {}),
       ...(Object.hasOwn(parsed.data, "notes") ? { notes: normalizeNotes(parsed.data.notes) } : {}),
+      ...(parsed.data.icon !== undefined ? { icon: parsed.data.icon } : {}),
       ...(hasLatitude && hasLongitude ? { latitude: parsed.data.latitude!, longitude: parsed.data.longitude! } : {}),
       updatedAt: new Date(),
     })

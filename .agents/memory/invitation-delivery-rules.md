@@ -14,3 +14,9 @@ Count failed delivery attempts as well as successful sends toward the email budg
 **Why:** Provider failures and repeated retries can otherwise bypass limits or trigger email floods. Keeping attempt history separate from an invitation's current status prevents revocation or renewal from resetting the budget.
 
 **How to apply:** Keep the current one-minute per-group/recipient cooldown and 30-attempt hourly group limit unless the product requirements change.
+
+Invitation email links should open sign-in first and automatically carry the invitation code into the join-confirmation screen, including when the user creates an account instead.
+
+**Why:** The user asked for the email to direct the user to sign-in and then paste the invitation code into joining the group.
+
+**How to apply:** Preserve the recipient-bound, role-specific invitation token rather than substituting a shared group code. Carry context through authentication without accepting the invitation merely because sign-in finished; keep the existing explicit confirmation and server-side recipient checks.

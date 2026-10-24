@@ -33,10 +33,10 @@ export function renderGroupInvitationEmail(input: InvitationEmail) {
     `Join ${input.groupName} as ${input.role === "admin" ? "an admin" : "a member"}.`,
     permissions,
     "",
-    "Accept invitation:",
+    "Sign in and join the group:",
     url.toString(),
     "",
-    "Sign in or create an account using the email address that received this invitation. Then accept the invitation to join the group.",
+    "Sign in or create an account using the email address that received this invitation. Your invitation code will be filled in automatically. Then accept the invitation to join the group.",
     `This invitation expires on ${expiry}.`,
     "",
     "Your account can belong to more than one group. Joining this crew won’t remove you from any others.",
@@ -73,8 +73,9 @@ export function renderGroupInvitationEmail(input: InvitationEmail) {
   </td></tr></table>
   <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;margin-bottom:20px;">
   <tr><td align="center" bgcolor="#176b70" style="background-color:#176b70;border-radius:6px;mso-padding-alt:15px 26px;">
-    <a href="${link}" style="display:inline-block;padding:15px 26px;color:#ffffff;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none;border-radius:6px;">Accept invitation</a>
+    <a href="${link}" style="display:inline-block;padding:15px 26px;color:#ffffff;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none;border-radius:6px;">Sign in &amp; join the group</a>
   </td></tr></table>
+  <p style="margin:0 0 16px;color:#506966;font-size:13px;line-height:21px;">Your invitation code will be filled in automatically after sign-in. Confirm joining on the next screen.</p>
   <p style="margin:0 0 12px;color:#183f45;font-size:14px;line-height:23px;"><strong>New here?</strong> Create an account or sign in using the email address that received this invitation. Then accept the invitation to join.</p>
   <p style="margin:0 0 18px;color:#506966;font-size:13px;line-height:21px;">Already part of another crew? You can belong to multiple groups. Joining this one won’t remove you from any others.</p>
   <p style="margin:0;color:#506966;font-size:12px;line-height:20px;"><strong>Invitation expires:</strong> ${expiry}</p>

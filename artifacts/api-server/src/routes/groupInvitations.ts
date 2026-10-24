@@ -123,7 +123,7 @@ router.post(["/groups/current/invitations", "/groups/current/invitations/:invita
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const expiresAt = new Date(now.getTime() + INVITATION_LIFETIME_MS);
-    const inviteUrl = `${publicWebOrigin}/group/accept?token=${encodeURIComponent(token)}`;
+    const inviteUrl = `${publicWebOrigin}/sign-in?invite=${encodeURIComponent(token)}`;
     const raw = createGroupInvitationMessage({ to: email, groupName: context.group.name, role, inviteUrl, expiresAt });
     try {
       const response = await connectors.proxy("google-mail", "/gmail/v1/users/me/messages/send", {

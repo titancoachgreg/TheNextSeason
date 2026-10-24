@@ -5,6 +5,7 @@
  * Private fishing logbook API for Smith Mountain Lake groups
  * OpenAPI spec version: 0.1.0
  */
+import type { SavedLocationIcon } from './savedLocationIcon';
 
 export interface SavedLocationUpdate {
   /**
@@ -17,6 +18,7 @@ export interface SavedLocationUpdate {
      * @nullable
      */
   notes?: string | null;
+  icon?: SavedLocationIcon;
   /**
      * @minimum -90
      * @maximum 90

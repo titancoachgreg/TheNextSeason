@@ -12,4 +12,6 @@ export interface UserProfile {
   email: string;
   /** @nullable */
   imageUrl: string | null;
+  /** @nullable */
+  timeZone: string | null;
 }

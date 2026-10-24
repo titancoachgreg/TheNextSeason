@@ -18,6 +18,18 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Permanently delete the signed-in account and its personal fishing data
+ */
+export const DeleteAccountBody = zod.object({
+  "confirmation": zod.enum(['DELETE'])
+})
+
+export const DeleteAccountResponse = zod.object({
+  "status": zod.enum(['deletion_requested'])
+})
+
+
+/**
  * @summary Get the signed-in user's profile and groups
  */
 export const GetMeResponse = zod.object({
@@ -25,7 +37,8 @@ export const GetMeResponse = zod.object({
   "id": zod.string(),
   "displayName": zod.string(),
   "email": zod.string(),
-  "imageUrl": zod.string().nullable()
+  "imageUrl": zod.string().nullable(),
+  "timeZone": zod.string().nullable()
 }),
   "groups": zod.array(zod.object({
   "groupId": zod.string(),
@@ -489,6 +502,54 @@ export const DeleteCatchResponse = zod.void()
 
 
 /**
+ * @summary Save the signed-in user's IANA time zone
+ */
+export const updateMyTimeZoneBodyTimeZoneMax = 64;
+
+export const updateMyTimeZoneBodyOnlyIfUnsetDefault = false;
+
+export const UpdateMyTimeZoneBody = zod.object({
+  "timeZone": zod.string().min(1).max(updateMyTimeZoneBodyTimeZoneMax),
+  "onlyIfUnset": zod.boolean().default(updateMyTimeZoneBodyOnlyIfUnsetDefault)
+})
+
+export const UpdateMyTimeZoneResponse = zod.void()
+
+
+/**
+ * @summary Count all selected-group catches over time in the user's time zone
+ */
+export const getCatchTimelineQueryTimeZoneMax = 64;
+
+export const getCatchTimelineQueryPeriodDefault = `all`;
+
+export const GetCatchTimelineQueryParams = zod.object({
+  "anglerUserId": zod.coerce.string().optional(),
+  "timeZone": zod.coerce.string().max(getCatchTimelineQueryTimeZoneMax).optional(),
+  "period": zod.enum(['30d', '90d', '365d', 'all']).default(getCatchTimelineQueryPeriodDefault)
+})
+
+export const getCatchTimelineResponseStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getCatchTimelineResponseEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getCatchTimelineResponsePointsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getCatchTimelineResponsePointsItemCountMin = 0;
+
+
+
+export const GetCatchTimelineResponse = zod.object({
+  "timeZone": zod.string(),
+  "period": zod.enum(['30d', '90d', '365d', 'all']),
+  "interval": zod.enum(['day', 'week', 'month', 'year']),
+  "startDate": zod.string().regex(getCatchTimelineResponseStartDateRegExp).describe('Local calendar date'),
+  "endDate": zod.string().regex(getCatchTimelineResponseEndDateRegExp).describe('Inclusive local calendar date'),
+  "points": zod.array(zod.object({
+  "date": zod.string().regex(getCatchTimelineResponsePointsItemDateRegExp).describe('Local calendar date of the bucket start'),
+  "count": zod.number().int().min(getCatchTimelineResponsePointsItemCountMin)
+}))
+})
+
+
+/**
  * @summary Get selected group and angler statistics
  */
 export const GetSummaryQueryParams = zod.object({
@@ -563,6 +624,7 @@ export const ListSavedLocationsResponseItem = zod.object({
   "groupId": zod.string().uuid(),
   "name": zod.string(),
   "notes": zod.string().nullable(),
+  "icon": zod.enum(['pin', 'home', 'star', 'anchor', 'tent']),
   "latitude": zod.number().min(listSavedLocationsResponseLatitudeMin).max(listSavedLocationsResponseLatitudeMax),
   "longitude": zod.number().min(listSavedLocationsResponseLongitudeMin).max(listSavedLocationsResponseLongitudeMax),
   "createdByUserId": zod.string(),
@@ -591,6 +653,7 @@ export const createSavedLocationBodyLongitudeMax = 180;
 export const CreateSavedLocationBody = zod.object({
   "name": zod.string().min(createSavedLocationBodyNameMin).max(createSavedLocationBodyNameMax),
   "notes": zod.string().max(createSavedLocationBodyNotesMax).nullish(),
+  "icon": zod.enum(['pin', 'home', 'star', 'anchor', 'tent']).optional(),
   "latitude": zod.number().min(createSavedLocationBodyLatitudeMin).max(createSavedLocationBodyLatitudeMax),
   "longitude": zod.number().min(createSavedLocationBodyLongitudeMin).max(createSavedLocationBodyLongitudeMax)
 })
@@ -608,6 +671,7 @@ export const CreateSavedLocationResponse = zod.object({
   "groupId": zod.string().uuid(),
   "name": zod.string(),
   "notes": zod.string().nullable(),
+  "icon": zod.enum(['pin', 'home', 'star', 'anchor', 'tent']),
   "latitude": zod.number().min(createSavedLocationResponseLatitudeMin).max(createSavedLocationResponseLatitudeMax),
   "longitude": zod.number().min(createSavedLocationResponseLongitudeMin).max(createSavedLocationResponseLongitudeMax),
   "createdByUserId": zod.string(),
@@ -639,6 +703,7 @@ export const updateSavedLocationBodyLongitudeMax = 180;
 export const UpdateSavedLocationBody = zod.object({
   "name": zod.string().min(updateSavedLocationBodyNameMin).max(updateSavedLocationBodyNameMax).optional(),
   "notes": zod.string().max(updateSavedLocationBodyNotesMax).nullish(),
+  "icon": zod.enum(['pin', 'home', 'star', 'anchor', 'tent']).optional(),
   "latitude": zod.number().min(updateSavedLocationBodyLatitudeMin).max(updateSavedLocationBodyLatitudeMax).optional(),
   "longitude": zod.number().min(updateSavedLocationBodyLongitudeMin).max(updateSavedLocationBodyLongitudeMax).optional()
 })
@@ -656,6 +721,7 @@ export const UpdateSavedLocationResponse = zod.object({
   "groupId": zod.string().uuid(),
   "name": zod.string(),
   "notes": zod.string().nullable(),
+  "icon": zod.enum(['pin', 'home', 'star', 'anchor', 'tent']),
   "latitude": zod.number().min(updateSavedLocationResponseLatitudeMin).max(updateSavedLocationResponseLatitudeMax),
   "longitude": zod.number().min(updateSavedLocationResponseLongitudeMin).max(updateSavedLocationResponseLongitudeMax),
   "createdByUserId": zod.string(),

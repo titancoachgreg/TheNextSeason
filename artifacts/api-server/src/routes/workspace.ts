@@ -78,6 +78,7 @@ router.get("/me", async (req, res): Promise<void> => {
         displayName: user.displayName,
         email: user.email,
         imageUrl: user.imageUrl,
+        timeZone: user.timeZone,
       },
       groups: memberships,
     }),

@@ -156,10 +156,12 @@ test("invitation management lifecycle, privacy, throttling and invalid-link prot
     assert.equal(sentEmails.length, 1);
     const link = new URL(sentEmails[0].match(/https:\/\/\S+/)![0]);
     assert.equal(link.origin, getPublicWebOrigin());
-    assert.equal(link.pathname, "/group/accept");
+    assert.equal(link.pathname, "/sign-in");
+    assert.ok(link.searchParams.get("invite"));
   });
   await t.test("revocation blocks the newly emailed token and cannot affect accepted invitations", async () => {
-    const token = new URL(sentEmails[0].match(/https:\/\/\S+/)![0]).searchParams.get("token");
+    const token = new URL(sentEmails[0].match(/https:\/\/\S+/)![0]).searchParams.get("invite");
+    assert.ok(token && token.length >= 32);
     assert.equal((await request(`/${resendId}`, "DELETE")).status, 204);
     assert.equal((await request("accept", "POST", recipient, { token })).status, 410);
     assert.equal((await request(`/${resendId}/resend`, "POST")).status, 409);
@@ -200,7 +202,8 @@ test("invitation management lifecycle, privacy, throttling and invalid-link prot
     assert.equal((await request("", "POST", recipient, { email: ` ${email.toUpperCase()} `, role: "member" })).status, 201);
     const emailedLink = new URL(sentEmails.at(-1)!.match(/https:\/\/\S+/)![0]);
     assert.equal(emailedLink.origin, getPublicWebOrigin());
-    assert.equal(emailedLink.pathname, "/group/accept");
+    assert.equal(emailedLink.pathname, "/sign-in");
+    assert.ok(emailedLink.searchParams.get("invite"));
     const [row] = await db.select().from(invitations).where(and(eq(invitations.groupId, groupId), eq(invitations.email, email)));
     assert.equal(row.role, "member");
     assert.equal((await request("", "POST", recipient, { email, role: "member" })).status, 429);
