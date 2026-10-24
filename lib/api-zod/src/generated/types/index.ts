@@ -73,6 +73,7 @@ export * from './savedLocationUpdate';
 export * from './sendGroupInvitation201';
 export * from './sendGroupInvitation201Role';
 export * from './species';
+export * from './speciesTotal';
 export * from './summary';
 export * from './timeZonePreference';
 export * from './unauthorizedResponse';

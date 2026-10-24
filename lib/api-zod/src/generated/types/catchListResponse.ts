@@ -9,6 +9,8 @@ import type { Catch } from './catch';
 
 export interface CatchListResponse {
   catches: Catch[];
-  /** Number of catch log entries in the returned list */
+  /** Number of matching catch log entries */
   total: number;
+  /** Total individual fish in all matching catch logs */
+  totalFish: number;
 }

@@ -6,11 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Catch } from './catch';
+import type { SpeciesTotal } from './speciesTotal';
 
 export interface Summary {
   /** Total individual fish across the selected group */
   totalCatches: number;
   speciesCount: number;
+  /** Complete per-species fish totals for the selected group and optional angler filter */
+  speciesTotals: SpeciesTotal[];
   anglerCount: number;
   /** @nullable */
   measuredWeightAverageLb: number | null;

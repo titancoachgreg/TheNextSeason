@@ -16,8 +16,10 @@ import { requireAuth } from "../middlewares/requireAuth";
 
 const suffix = randomUUID();
 const userId = `catch-quantity-${suffix}`;
+const otherAnglerUserId = `catch-quantity-angler-${suffix}`;
 const groupId = randomUUID();
 const speciesId = randomUUID();
+const otherSpeciesId = randomUUID();
 const email = `${userId}@example.com`;
 let base: string;
 let server: ReturnType<ReturnType<typeof express>["listen"]>;
@@ -27,10 +29,19 @@ before(async () => {
     id, firstName: "Fish", lastName: "Counter", primaryEmailAddressId: "primary",
     emailAddresses: [{ id: "primary", emailAddress: email, verification: { status: "verified" } }],
   }));
-  await db.insert(users).values({ id: userId, displayName: "Fish Counter", email });
+  await db.insert(users).values([
+    { id: userId, displayName: "Fish Counter", email },
+    { id: otherAnglerUserId, displayName: "Second Angler", email: `${otherAnglerUserId}@example.com` },
+  ]);
   await db.insert(groups).values({ id: groupId, ownerUserId: userId, name: "Catch count fixture", inviteCode: randomUUID() });
-  await db.insert(members).values({ groupId, userId, role: "owner" });
-  await db.insert(species).values({ id: speciesId, name: "Synthetic Bass", slug: `synthetic-bass-${suffix}` });
+  await db.insert(members).values([
+    { groupId, userId, role: "owner" },
+    { groupId, userId: otherAnglerUserId, role: "member" },
+  ]);
+  await db.insert(species).values([
+    { id: speciesId, name: "Synthetic Bass", slug: `synthetic-bass-${suffix}` },
+    { id: otherSpeciesId, name: "Synthetic Crappie", slug: `synthetic-crappie-${suffix}` },
+  ]);
 
   const app = express();
   app.use(express.json());
@@ -57,7 +68,9 @@ after(async () => {
     await db.delete(members).where(eq(members.groupId, groupId));
     await db.delete(groups).where(eq(groups.id, groupId));
     await db.delete(species).where(eq(species.id, speciesId));
+    await db.delete(species).where(eq(species.id, otherSpeciesId));
     await db.delete(users).where(eq(users.id, userId));
+    await db.delete(users).where(eq(users.id, otherAnglerUserId));
   } finally {
     mock.restoreAll();
     await pool.end();
@@ -113,4 +126,65 @@ test("batch fish counts save once and count correctly through history and stats"
   assert.equal(record.quantity, 1);
   assert.ok(record.weightLb != null);
   assert.ok(one.id);
+
+  const batchQuantities = Array.from({ length: 205 }, (_, index) => index % 5 + 1);
+  const currentTime = new Date();
+  await db.insert(catches).values(batchQuantities.map((quantity, index) => ({
+    groupId,
+    speciesId: index < 120 ? speciesId : otherSpeciesId,
+    quantity,
+    anglerUserId: index < 150 ? userId : otherAnglerUserId,
+    createdByUserId: userId,
+    caughtAt: currentTime,
+    latitude: 37.073,
+    longitude: -79.604,
+  })));
+
+  const allFish = 2 + batchQuantities.reduce((sum, quantity) => sum + quantity, 0);
+  const ownerFish = 2 + batchQuantities.slice(0, 150).reduce((sum, quantity) => sum + quantity, 0);
+  const bassFish = 2 + batchQuantities.slice(0, 120).reduce((sum, quantity) => sum + quantity, 0);
+  const allCrappieFish = batchQuantities.slice(120).reduce((sum, quantity) => sum + quantity, 0);
+  const ownerCrappieFish = batchQuantities.slice(120, 150).reduce((sum, quantity) => sum + quantity, 0);
+  const limitedHistory = await (await request("/catches?limit=200")).json() as {
+    catches: Array<{ id: string }>;
+    total: number;
+    totalFish: number;
+  };
+  assert.equal(limitedHistory.catches.length, 200);
+  assert.equal(limitedHistory.total, 207);
+  assert.equal(limitedHistory.totalFish, allFish);
+
+  const bassHistory = await (await request(`/catches?speciesId=${speciesId}&limit=200`)).json() as {
+    total: number;
+    totalFish: number;
+  };
+  assert.equal(bassHistory.total, 122);
+  assert.equal(bassHistory.totalFish, bassFish);
+
+  const ownerHistory = await (await request(`/catches?anglerUserId=${encodeURIComponent(userId)}&limit=200`)).json() as {
+    total: number;
+    totalFish: number;
+  };
+  assert.equal(ownerHistory.total, 152);
+  assert.equal(ownerHistory.totalFish, ownerFish);
+
+  const fullSummary = await (await request(`/stats/summary?anglerUserId=${encodeURIComponent(userId)}`)).json() as {
+    totalCatches: number;
+    speciesTotals: Array<{ speciesId: string; count: number }>;
+  };
+  assert.equal(fullSummary.totalCatches, ownerFish);
+  assert.deepEqual(
+    Object.fromEntries(fullSummary.speciesTotals.map(total => [total.speciesId, total.count])),
+    { [speciesId]: bassFish, [otherSpeciesId]: ownerCrappieFish },
+  );
+
+  const groupSummary = await (await request("/stats/summary")).json() as {
+    totalCatches: number;
+    speciesTotals: Array<{ speciesId: string; count: number }>;
+  };
+  assert.equal(groupSummary.totalCatches, allFish);
+  assert.deepEqual(
+    Object.fromEntries(groupSummary.speciesTotals.map(total => [total.speciesId, total.count])),
+    { [speciesId]: bassFish, [otherSpeciesId]: allCrappieFish },
+  );
 });

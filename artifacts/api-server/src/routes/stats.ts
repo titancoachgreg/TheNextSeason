@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { GetSummaryQueryParams, GetSummaryResponse, GetCatchTimelineQueryParams, GetCatchTimelineResponse } from "@workspace/api-zod";
-import { db, fishingCatchesTable, fishingGroupMembersTable, fishingUsersTable } from "@workspace/db";
+import { db, fishSpeciesTable, fishingCatchesTable, fishingGroupMembersTable, fishingUsersTable } from "@workspace/db";
 import { canonicalTimeZone } from "../lib/timeZone";
 import { getCatchForGroup } from "../lib/catchData";
 import { findUserGroup, getSignedInUserId } from "../lib/fishingContext";
@@ -114,6 +114,18 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
     .from(fishingCatchesTable)
     .where(and(...filters));
 
+  const speciesTotals = await db
+    .select({
+      speciesId: fishingCatchesTable.speciesId,
+      speciesName: fishSpeciesTable.name,
+      count: sql<number>`sum(${fishingCatchesTable.quantity})::integer`,
+    })
+    .from(fishingCatchesTable)
+    .innerJoin(fishSpeciesTable, eq(fishSpeciesTable.id, fishingCatchesTable.speciesId))
+    .where(and(...filters))
+    .groupBy(fishingCatchesTable.speciesId, fishSpeciesTable.name)
+    .orderBy(desc(sql`sum(${fishingCatchesTable.quantity})`), asc(fishSpeciesTable.name));
+
   const [personal] = await db
     .select({ total: sql<number>`coalesce(sum(${fishingCatchesTable.quantity}), 0)::integer` })
     .from(fishingCatchesTable)
@@ -158,6 +170,11 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
     GetSummaryResponse.parse({
       totalCatches: aggregate?.totalCatches ?? 0,
       speciesCount: Number(aggregate?.speciesCount ?? 0),
+      speciesTotals: speciesTotals.map((row) => ({
+        speciesId: row.speciesId,
+        speciesName: row.speciesName,
+        count: Number(row.count),
+      })),
       anglerCount: Number(aggregate?.anglerCount ?? 0),
       measuredWeightAverageLb:
         aggregate?.averageWeightGrams == null

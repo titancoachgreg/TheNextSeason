@@ -1210,13 +1210,25 @@ components:
         catches:
           type: array
           items: { $ref: "#/components/schemas/Catch" }
-        total: { type: integer, description: Number of catch log entries in the returned list, not total individual fish }
-      required: [catches, total]
+        total: { type: integer, description: Number of matching catch log entries, including entries beyond the returned page }
+        totalFish: { type: integer, description: Total individual fish in all matching catch logs, including batch quantities }
+      required: [catches, total, totalFish]
+    SpeciesTotal:
+      type: object
+      properties:
+        speciesId: { type: string, format: uuid }
+        speciesName: { type: string }
+        count: { type: integer, description: Total individual fish logged for this species, including batch quantities }
+      required: [speciesId, speciesName, count]
     Summary:
       type: object
       properties:
         totalCatches: { type: integer, description: Total individual fish across the selected group, including batch quantities }
         speciesCount: { type: integer }
+        speciesTotals:
+          type: array
+          description: Complete per-species fish totals for the selected group and optional angler filter
+          items: { $ref: "#/components/schemas/SpeciesTotal" }
         anglerCount: { type: integer }
         measuredWeightAverageLb: { type: ["number", "null"] }
         measuredLengthAverageIn: { type: ["number", "null"] }
@@ -1229,7 +1241,7 @@ components:
             - $ref: "#/components/schemas/Catch"
             - type: "null"
         personalCatchCount: { type: integer, description: Individual fish logged by the selected angler or signed-in user, including batch quantities }
-      required: [totalCatches, speciesCount, anglerCount, measuredWeightAverageLb, measuredLengthAverageIn, heaviestCatch, longestCatch, personalCatchCount]
+      required: [totalCatches, speciesCount, speciesTotals, anglerCount, measuredWeightAverageLb, measuredLengthAverageIn, heaviestCatch, longestCatch, personalCatchCount]
     UploadRequest:
       type: object
       properties:

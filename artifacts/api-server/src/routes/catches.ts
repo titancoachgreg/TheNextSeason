@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lte } from "drizzle-orm";
+import { and, count, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
   CreateCatchBody,
@@ -53,7 +53,10 @@ router.get("/catches", async (req, res): Promise<void> => {
   const where = and(...filters);
 
   const [countResult] = await db
-    .select({ total: count() })
+    .select({
+      total: count(),
+      totalFish: sql<number>`coalesce(sum(${fishingCatchesTable.quantity}), 0)::integer`,
+    })
     .from(fishingCatchesTable)
     .where(where);
   const rows = await db
@@ -112,6 +115,7 @@ router.get("/catches", async (req, res): Promise<void> => {
         updatedAt: row.updatedAt,
       })),
       total: countResult?.total ?? 0,
+      totalFish: countResult?.totalFish ?? 0,
     }),
   );
 });

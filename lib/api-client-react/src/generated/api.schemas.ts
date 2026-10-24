@@ -628,14 +628,25 @@ export interface CatchUpdate {
 
 export interface CatchListResponse {
   catches: Catch[];
-  /** Number of catch log entries in the returned list */
+  /** Number of matching catch log entries */
   total: number;
+  /** Total individual fish in all matching catch logs */
+  totalFish: number;
+}
+
+export interface SpeciesTotal {
+  speciesId: string;
+  speciesName: string;
+  /** Total individual fish logged for this species */
+  count: number;
 }
 
 export interface Summary {
   /** Total individual fish across the selected group */
   totalCatches: number;
   speciesCount: number;
+  /** Complete per-species fish totals for the selected group and optional angler filter */
+  speciesTotals: SpeciesTotal[];
   anglerCount: number;
   /** @nullable */
   measuredWeightAverageLb: number | null;

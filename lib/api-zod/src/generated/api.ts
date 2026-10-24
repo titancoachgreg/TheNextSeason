@@ -466,7 +466,8 @@ export const ListCatchesResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
-  "total": zod.number().int().describe('Number of catch log entries in the returned list')
+  "total": zod.number().int().describe('Number of matching catch log entries'),
+  "totalFish": zod.number().int().describe('Total individual fish in all matching catch logs')
 })
 
 
@@ -734,6 +735,11 @@ export const getSummaryResponseLongestCatchOneQuantityMax = 1000;
 export const GetSummaryResponse = zod.object({
   "totalCatches": zod.number().int().describe('Total individual fish across the selected group'),
   "speciesCount": zod.number().int(),
+  "speciesTotals": zod.array(zod.object({
+  "speciesId": zod.string().uuid(),
+  "speciesName": zod.string(),
+  "count": zod.number().int().describe('Total individual fish logged for this species')
+})).describe('Complete per-species fish totals for the selected group and optional angler filter'),
   "anglerCount": zod.number().int(),
   "measuredWeightAverageLb": zod.number().nullable(),
   "measuredLengthAverageIn": zod.number().nullable(),
