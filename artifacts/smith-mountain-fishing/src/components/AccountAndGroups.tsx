@@ -321,7 +321,8 @@ export function AcceptInvitationPage() {
       <label className="field"><span>Invitation code</span><input readOnly value={token} autoComplete="off" spellCheck={false} data-testid="input-invitation-code"/></label>
       <p>Signed in as {user?.primaryEmailAddress?.emailAddress || "your current account"}. Use the email address that received the invitation.</p>
       <button className="account-action" disabled={busy} onClick={() => void accept()}>{busy ? "Joining…" : "Accept invitation"}</button>
-      <button className="account-link" disabled={busy} onClick={() => void signOut({ redirectUrl: `${import.meta.env.BASE_URL.replace(/\/$/, "")}/sign-in?invite=${encodeURIComponent(token)}` }).catch(() => setError("Couldn’t sign out. Please try again."))}>Use a different account</button>
+      <button className="account-link" disabled={busy} onClick={() => void signOut({ redirectUrl: `${import.meta.env.BASE_URL.replace(/\/$/, "")}/sign-in?invite=${encodeURIComponent(token)}` }).catch(() => setError("Couldn’t sign out. Please try again."))}>Sign out and use a different account</button>
+      <Link href="/account" className="account-link" data-testid="link-manage-account-from-invitation" onClick={() => { if (token) sessionStorage.setItem(pendingInvitationKey, token); }}>Manage account</Link>
       <button className="account-link" disabled={busy} onClick={() => { sessionStorage.removeItem(pendingInvitationKey); navigate("/map"); }}>Not now</button>
     </> : <>
       <p>Opening sign-in. Your invitation code will be filled in automatically.</p>
