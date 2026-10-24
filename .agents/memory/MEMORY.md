@@ -10,3 +10,4 @@
 - [Photo cleanup safety](photo-cleanup-safety.md) — late signed uploads can recreate deleted bytes; preserve surviving references and keep account deletion policy separate.
 - [Account cleanup operations](account-cleanup-operations.md) — trusted-shell maintenance and operator-mailbox alerts; group admins are not infrastructure operators.
 - [Node test imports](node-test-imports.md) — use a TypeScript-aware Node test runner when tests need the generated API client.
+- [Catch history search and totals](catch-history-search.md) — keep search, paginated results, and aggregate totals on the same server-side filters.

@@ -7,6 +7,11 @@
  */
 
 export type ListCatchesParams = {
+/**
+ * Case-insensitive substring search across species, angler, notes, and saved spot names; applies to returned catches and both totals.
+ * @maxLength 200
+ */
+search?: string;
 speciesId?: string;
 anglerUserId?: string;
 savedLocationId?: string;

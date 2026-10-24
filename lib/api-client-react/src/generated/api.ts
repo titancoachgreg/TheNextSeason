@@ -2400,7 +2400,7 @@ return customFetch<Catch>(getCreateCatchUrl(),
 
 export const getCreateCatchMutationKey = () => ['createCatch'] as const;
 
-export const getCreateCatchMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+export const getCreateCatchMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCatch>>, TError,CreateCatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createCatch>>, TError,CreateCatchMutationVariables, TContext> => {
 
@@ -2429,13 +2429,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateCatchMutationResult = NonNullable<Awaited<ReturnType<typeof createCatch>>>
     export type CreateCatchMutationBody = BodyType<CatchInput>
-    export type CreateCatchMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+    export type CreateCatchMutationError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
     export type CreateCatchMutationVariables = {data: BodyType<CatchInput>}
 
     /**
  * @summary Record a catch in the current group
  */
-export const useCreateCatch = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+export const useCreateCatch = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCatch>>, TError,CreateCatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createCatch>>,
@@ -2679,7 +2679,7 @@ return customFetch<Catch>(getUpdateCatchUrl(catchId),
 
 export const getUpdateCatchMutationKey = () => ['updateCatch'] as const;
 
-export const getUpdateCatchMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const getUpdateCatchMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCatch>>, TError,UpdateCatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateCatch>>, TError,UpdateCatchMutationVariables, TContext> => {
 
@@ -2708,13 +2708,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateCatchMutationResult = NonNullable<Awaited<ReturnType<typeof updateCatch>>>
     export type UpdateCatchMutationBody = BodyType<CatchUpdate>
-    export type UpdateCatchMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type UpdateCatchMutationError = ErrorType<Error | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
     export type UpdateCatchMutationVariables = {catchId: string;data: BodyType<CatchUpdate>}
 
     /**
  * @summary Edit a catch (owner/admin or original creator)
  */
-export const useUpdateCatch = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const useUpdateCatch = <TError = ErrorType<Error | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCatch>>, TError,UpdateCatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateCatch>>,

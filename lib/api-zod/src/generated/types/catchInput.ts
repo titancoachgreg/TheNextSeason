@@ -15,6 +15,7 @@ export interface CatchInput {
   quantity?: number;
   speciesId: string;
   anglerUserId: string;
+  /** RFC 3339 date-time with an explicit timezone and valid calendar date and time. */
   caughtAt: Date;
   /**
      * @minimum -90

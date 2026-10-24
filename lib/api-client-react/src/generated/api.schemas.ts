@@ -511,6 +511,7 @@ export interface CatchInput {
   quantity?: number;
   speciesId: string;
   anglerUserId: string;
+  /** RFC 3339 date-time with an explicit timezone and valid calendar date and time. */
   caughtAt: string;
   /**
      * @minimum -90
@@ -577,6 +578,7 @@ export interface CatchUpdate {
   quantity?: number;
   speciesId?: string;
   anglerUserId?: string;
+  /** RFC 3339 date-time with an explicit timezone and valid calendar date and time. */
   caughtAt?: string;
   /**
      * @minimum -90
@@ -803,6 +805,11 @@ groupId: string;
 };
 
 export type ListCatchesParams = {
+/**
+ * Case-insensitive substring search across species, angler, notes, and saved spot names; applies to returned catches and both totals.
+ * @maxLength 200
+ */
+search?: string;
 speciesId?: string;
 anglerUserId?: string;
 savedLocationId?: string;

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
   CreateCatchBody,
@@ -69,6 +69,16 @@ router.get("/catches", async (req, res): Promise<void> => {
   if (params.data.savedLocationId) filters.push(eq(fishingCatchesTable.savedLocationId, params.data.savedLocationId));
   if (params.data.from) filters.push(gte(fishingCatchesTable.caughtAt, toDate(params.data.from)));
   if (params.data.to) filters.push(lte(fishingCatchesTable.caughtAt, toDate(params.data.to)));
+  const search = params.data.search?.trim();
+  if (search) {
+    const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+    filters.push(or(
+      ilike(fishSpeciesTable.name, pattern),
+      ilike(fishingUsersTable.displayName, pattern),
+      ilike(fishingCatchesTable.notes, pattern),
+      ilike(fishingSavedLocationsTable.name, pattern),
+    )!);
+  }
   const where = and(...filters);
 
   const [countResult] = await db
@@ -77,6 +87,9 @@ router.get("/catches", async (req, res): Promise<void> => {
       totalFish: sql<number>`coalesce(sum(${fishingCatchesTable.quantity}), 0)::integer`,
     })
     .from(fishingCatchesTable)
+    .innerJoin(fishSpeciesTable, eq(fishSpeciesTable.id, fishingCatchesTable.speciesId))
+    .innerJoin(fishingUsersTable, eq(fishingUsersTable.id, fishingCatchesTable.anglerUserId))
+    .leftJoin(fishingSavedLocationsTable, eq(fishingSavedLocationsTable.id, fishingCatchesTable.savedLocationId))
     .where(where);
   const rows = await db
     .select({

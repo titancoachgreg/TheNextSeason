@@ -424,6 +424,8 @@ export const ListSpeciesResponse = zod.array(ListSpeciesResponseItem)
 /**
  * @summary List the current group's catches
  */
+export const listCatchesQuerySearchMax = 200;
+
 export const listCatchesQueryLimitDefault = 100;
 export const listCatchesQueryLimitMax = 200;
 
@@ -433,6 +435,7 @@ export const listCatchesQueryOffsetMin = 0;
 
 
 export const ListCatchesQueryParams = zod.object({
+  "search": zod.coerce.string().max(listCatchesQuerySearchMax).optional().describe('Case-insensitive substring search across species, angler, notes, and saved spot names; applies to returned catches and both totals.'),
   "speciesId": zod.coerce.string().optional(),
   "anglerUserId": zod.coerce.string().optional(),
   "savedLocationId": zod.coerce.string().uuid().optional(),
@@ -511,7 +514,7 @@ export const CreateCatchBody = zod.object({
   "quantity": zod.number().int().min(1).max(createCatchBodyQuantityMax).default(createCatchBodyQuantityDefault).describe('Quick count of fish sharing species'),
   "speciesId": zod.string(),
   "anglerUserId": zod.string(),
-  "caughtAt": zod.coerce.date(),
+  "caughtAt": zod.coerce.date().describe('RFC 3339 date-time with an explicit timezone and valid calendar date and time.'),
   "latitude": zod.number().min(createCatchBodyLatitudeMin).max(createCatchBodyLatitudeMax).nullish(),
   "longitude": zod.number().min(createCatchBodyLongitudeMin).max(createCatchBodyLongitudeMax).nullish(),
   "savedLocationId": zod.string().uuid().nullish(),
@@ -694,7 +697,7 @@ export const UpdateCatchBody = zod.object({
   "quantity": zod.number().int().min(1).max(updateCatchBodyQuantityMax).optional().describe('Fish count; omitted values retain the existing count. Measurements must be blank when greater than one.'),
   "speciesId": zod.string().optional(),
   "anglerUserId": zod.string().optional(),
-  "caughtAt": zod.coerce.date().optional(),
+  "caughtAt": zod.coerce.date().optional().describe('RFC 3339 date-time with an explicit timezone and valid calendar date and time.'),
   "latitude": zod.number().min(updateCatchBodyLatitudeMin).max(updateCatchBodyLatitudeMax).nullish(),
   "longitude": zod.number().min(updateCatchBodyLongitudeMin).max(updateCatchBodyLongitudeMax).nullish(),
   "savedLocationId": zod.string().uuid().nullish(),

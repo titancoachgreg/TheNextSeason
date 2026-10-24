@@ -208,6 +208,20 @@ test("batch fish counts save once and count correctly through history and stats"
   };
   assert.equal(bassHistory.total, 122);
   assert.equal(bassHistory.totalFish, bassFish);
+  const searchedBassHistory = await (await request(`/catches?search=${encodeURIComponent("synthetic bass")}&limit=200`)).json() as {
+    total: number;
+    totalFish: number;
+  };
+  assert.equal(searchedBassHistory.total, bassHistory.total);
+  assert.equal(searchedBassHistory.totalFish, bassFish);
+  const noSearchMatches = await (await request(`/catches?search=${encodeURIComponent("not in this fixture")}`)).json() as {
+    catches: Array<{ id: string }>;
+    total: number;
+    totalFish: number;
+  };
+  assert.deepEqual(noSearchMatches.catches, []);
+  assert.equal(noSearchMatches.total, 0);
+  assert.equal(noSearchMatches.totalFish, 0);
 
   const ownerHistory = await (await request(`/catches?anglerUserId=${encodeURIComponent(userId)}&limit=200`)).json() as {
     total: number;
