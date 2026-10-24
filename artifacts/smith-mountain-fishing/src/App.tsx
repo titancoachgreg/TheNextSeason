@@ -15,7 +15,7 @@ import { UserTimeZoneProvider, useUserTimeZone } from "@/components/UserTimeZone
 import { CatchTimeline } from "@/components/CatchTimeline";
 import { accountDate, localDateTimeToIso, localDateTimeValue } from "@/lib/timeZone";
 import { getFishLoggedOnSpot, getNearbyFish } from "@/lib/savedSpotFish";
-import { clearGroupSwitchQueryCache, savedSpotCatchRefreshOptions } from "@/lib/catchQueryInvalidation";
+import { catchHistoryRefreshOptions, clearGroupSwitchQueryCache, savedSpotCatchRefreshOptions } from "@/lib/catchQueryInvalidation";
 import { createCatchMutationSuccessCallbacks } from "@/lib/catchMutationSuccessCallbacks";
 import { GroupMapRequirement } from "@/components/AccountAndGroups";
 import { pendingInvitationKey, resolvePendingInvitation } from "@/lib/invitationContext";
@@ -246,10 +246,10 @@ function useCatchPages(filters:{speciesId?:string;anglerUserId?:string;savedLoca
   const [pagination,setPagination]=useState({filterKey:"",pageCount:1});
   const pageCount=pagination.filterKey===filterKey?pagination.pageCount:1;
   const firstParams={...filters,limit:catchPageSize,offset:0};
-  const first=useListCatches(firstParams,{query:{queryKey:[...getListCatchesQueryKey(firstParams),groupId??"no-group"],enabled:!!groupId}});
+  const first=useListCatches(firstParams,{query:{queryKey:[...getListCatchesQueryKey(firstParams),groupId??"no-group"],enabled:!!groupId,...catchHistoryRefreshOptions()}});
   const morePages=useQueries({queries:Array.from({length:Math.max(0,pageCount-1)},(_,index)=>{
     const params={...filters,limit:catchPageSize,offset:(index+1)*catchPageSize};
-    return getListCatchesQueryOptions(params,{query:{queryKey:[...getListCatchesQueryKey(params),groupId??"no-group"],enabled:!!groupId}});
+    return getListCatchesQueryOptions(params,{query:{queryKey:[...getListCatchesQueryKey(params),groupId??"no-group"],enabled:!!groupId,...catchHistoryRefreshOptions()}});
   })});
   const pageResults=[first,...morePages];
   const contiguousPages=[];

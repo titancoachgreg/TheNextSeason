@@ -4,6 +4,7 @@ import test from "node:test";
 // Query observers disable interval timers in Node unless the runtime looks browser-like.
 globalThis.window = {};
 const {
+  catchHistoryRefreshOptions,
   clearGroupSwitchQueryCache,
   savedSpotCatchRefreshOptions,
 } = await import("./catchQueryInvalidation.ts");
@@ -149,6 +150,115 @@ test("independent group query clients poll catch changes and recover after a tem
       catches,
     ]);
     assert.ok(failedRequests > 0, "the test should exercise recovery after a failed request");
+  } finally {
+    subscriptions.forEach(unsubscribe => unsubscribe());
+    observers.forEach(observer => observer.destroy());
+    clients.forEach(client => client.clear());
+    delete globalThis.window;
+  }
+});
+
+test("catch history refreshes filtered rows and matching totals after another member changes catches", async () => {
+  const groupId = "group-a";
+  const filters = {
+    speciesId: "bass",
+    anglerUserId: "angler-a",
+    savedLocationId: "spot-a",
+    search: "evening",
+  };
+  const queryKey = ["/api/catches", { ...filters, limit: 200, offset: 0 }, groupId];
+  const clients = [new QueryClient(), new QueryClient()];
+  let catches = [
+    {
+      id: "catch-a",
+      quantity: 1,
+      speciesId: "bass",
+      anglerUserId: "angler-a",
+      savedLocationId: "spot-a",
+      notes: "evening bite",
+    },
+    {
+      id: "other-species",
+      quantity: 4,
+      speciesId: "trout",
+      anglerUserId: "angler-a",
+      savedLocationId: "spot-a",
+      notes: "evening bite",
+    },
+    {
+      id: "other-search",
+      quantity: 3,
+      speciesId: "bass",
+      anglerUserId: "angler-a",
+      savedLocationId: "spot-a",
+      notes: "morning bite",
+    },
+  ];
+  const queryFn = async () => {
+    const matchingCatches = catches.filter(item =>
+      item.speciesId === filters.speciesId
+      && item.anglerUserId === filters.anglerUserId
+      && item.savedLocationId === filters.savedLocationId
+      && item.notes.includes(filters.search),
+    );
+    return {
+      catches: matchingCatches,
+      total: matchingCatches.length,
+      totalFish: matchingCatches.reduce((total, item) => total + item.quantity, 0),
+    };
+  };
+  const observers = clients.map(client => new QueryObserver(client, {
+    queryKey,
+    staleTime: Infinity,
+    retry: false,
+    queryFn,
+    ...catchHistoryRefreshOptions(20),
+  }));
+  const subscriptions = observers.map(observer => observer.subscribe(() => {}));
+
+  try {
+    for (const observer of observers) {
+      await waitForData(observer, data => data?.total === 1, "initial filtered catch history");
+    }
+
+    const assertHistory = async (expectedIds, totalFish, message) => {
+      for (const observer of observers) {
+        const data = await waitForData(
+          observer,
+          result => result?.total === expectedIds.length
+            && result.totalFish === totalFish
+            && JSON.stringify(result.catches.map(item => item.id)) === JSON.stringify(expectedIds),
+          message,
+        );
+        assert.deepEqual(data.catches.map(item => item.id), expectedIds);
+        assert.equal(data.total, expectedIds.length);
+        assert.equal(data.totalFish, totalFish);
+      }
+    };
+
+    catches = [
+      ...catches,
+      {
+        id: "remote-create",
+        quantity: 2,
+        speciesId: "bass",
+        anglerUserId: "angler-a",
+        savedLocationId: "spot-a",
+        notes: "evening bite",
+      },
+    ];
+    await assertHistory(["catch-a", "remote-create"], 3, "a matching catch created by another member");
+
+    catches = catches.map(item => item.id === "catch-a" ? { ...item, quantity: 5 } : item);
+    await assertHistory(["catch-a", "remote-create"], 7, "an existing catch edited by another member");
+
+    catches = catches.filter(item => item.id !== "catch-a");
+    await assertHistory(["remote-create"], 2, "a catch deleted by another member");
+
+    assert.deepEqual(observers.map(observer => observer.getCurrentResult().data.catches.map(item => item.id)), [
+      ["remote-create"],
+      ["remote-create"],
+    ]);
   } finally {
     subscriptions.forEach(unsubscribe => unsubscribe());
     observers.forEach(observer => observer.destroy());
