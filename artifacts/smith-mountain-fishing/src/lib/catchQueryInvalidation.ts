@@ -2,6 +2,15 @@ import type { QueryClient } from "@tanstack/react-query";
 
 type CatchQueryClient = Pick<QueryClient, "invalidateQueries">;
 
+export const SAVED_SPOT_CATCH_REFRESH_INTERVAL_MS = 15_000;
+
+export function savedSpotCatchRefreshOptions(interval = SAVED_SPOT_CATCH_REFRESH_INTERVAL_MS) {
+  return {
+    refetchInterval: interval,
+    refetchIntervalInBackground: false,
+  } as const;
+}
+
 export async function invalidateCatchDataQueries(
   queryClient: CatchQueryClient,
   catchId?: string,
