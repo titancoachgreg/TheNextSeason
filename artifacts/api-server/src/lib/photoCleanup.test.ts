@@ -12,7 +12,9 @@ import {
 import catchRouter from "../routes/catches";
 import storageRouter from "../routes/storage";
 import workspaceRouter from "../routes/workspace";
-import { isGroupPhoto, preparePhotoAttachment, processPhotoCleanups, queuePhotoCleanup } from "./photoCleanup";
+import {
+  isGroupPhoto, preparePhotoAttachment, processPhotoCleanups, queueGroupPhotoCleanup, queuePhotoCleanup,
+} from "./photoCleanup";
 import { ObjectNotFoundError, ObjectStorageService, objectStorageClient } from "./objectStorage";
 
 // Default suite uses isolated in-memory storage. The opt-in run really uploads
@@ -23,6 +25,8 @@ const user = `user_photo_test_${randomUUID()}`;
 const member = `user_photo_test_${randomUUID()}`;
 const group = randomUUID();
 const otherGroup = randomUUID();
+const pagedGroup = randomUUID();
+const finalScanGroup = randomUUID();
 const speciesId = randomUUID();
 const catchIds = Array.from({ length: 6 }, () => randomUUID());
 const paths: string[] = [];
@@ -60,10 +64,19 @@ before(async () => {
       return {};
     });
     mock.method(objectStorageClient, "bucket", () => ({
-      getFiles: async ({ prefix }: { prefix: string }) => {
+      getFiles: async ({ prefix, maxResults, pageToken }: {
+        prefix: string; maxResults?: number; pageToken?: string;
+      }) => {
         if (failing) throw new Error("Synthetic storage outage");
-        return [[...objects].map(path => ({ name: `private/${path.slice("/objects/".length)}` }))
-          .filter(file => file.name.startsWith(prefix))];
+        const allFiles = [...objects].map(path => ({ name: `private/${path.slice("/objects/".length)}` }))
+          .filter(file => file.name.startsWith(prefix)).sort((a, b) => a.name.localeCompare(b.name));
+        const remaining = allFiles.filter(file => !pageToken || file.name > pageToken);
+        const limit = maxResults ?? remaining.length;
+        const page = remaining.slice(0, limit);
+        const nextQuery = remaining.length > page.length && page.length
+          ? { pageToken: page[page.length - 1].name }
+          : {};
+        return [page, nextQuery];
       },
     }));
   }
@@ -117,7 +130,7 @@ after(async () => {
     await db.delete(catches).where(inArray(catches.groupId, [group, otherGroup]));
     await db.delete(members).where(inArray(members.groupId, [group, otherGroup]));
     await db.delete(groups).where(inArray(groups.id, [group, otherGroup]));
-    await db.delete(jobs).where(inArray(jobs.groupId, [group, otherGroup]));
+    await db.delete(jobs).where(inArray(jobs.groupId, [group, otherGroup, pagedGroup, finalScanGroup]));
     await db.delete(users).where(inArray(users.id, [user, member]));
     await db.delete(species).where(eq(species.id, speciesId));
   } finally { await pool.end(); }
@@ -296,4 +309,74 @@ test("group deletion commits during outages; retry scans only its uploads after 
   await processPhotoCleanups(group);
   assert.equal(await exists(sharedAcrossGroups), false);
   assert.equal((await db.select().from(jobs).where(eq(jobs.groupId, group))).length, 0);
+});
+
+test("group prefix scans continue across pages and resume the same cursor after a storage failure", { skip: live }, async () => {
+  const expectedPaths = Array.from({ length: 205 }, () => {
+    const path = `/objects/uploads/${pagedGroup}/${user}/${randomUUID()}`;
+    objects.add(path);
+    paths.push(path);
+    return path;
+  }).sort();
+  await db.transaction(tx => queueGroupPhotoCleanup(tx, pagedGroup));
+  await db.update(jobs).set({ requestedAt: new Date(Date.now() - 17 * 60_000), nextAttemptAt: new Date(0) })
+    .where(eq(jobs.groupId, pagedGroup));
+
+  await processPhotoCleanups(pagedGroup);
+  let [scan] = await db.select().from(jobs).where(and(eq(jobs.groupId, pagedGroup), eq(jobs.objectPath, "")));
+  assert.ok(scan?.listingCursor, "the first page must persist a continuation cursor");
+  const savedCursor = scan.listingCursor;
+  assert.equal((await db.select().from(jobs).where(eq(jobs.groupId, pagedGroup))).length, 101);
+
+  // Simulate a worker stopping after its claim transaction but before saving the
+  // page. The durable cursor must still be usable by the restarted worker.
+  await db.update(jobs).set({ scanLeaseId: randomUUID(), nextAttemptAt: new Date(0) }).where(eq(jobs.id, scan.id));
+  await processPhotoCleanups(pagedGroup);
+  [scan] = await db.select().from(jobs).where(eq(jobs.id, scan.id));
+  assert.notEqual(scan.listingCursor, savedCursor, "a recovered claim must continue after the already committed page");
+  const recoveredCursor = scan.listingCursor;
+
+  failing = true;
+  await db.update(jobs).set({ nextAttemptAt: new Date(0) }).where(eq(jobs.id, scan.id));
+  await processPhotoCleanups(pagedGroup);
+  [scan] = await db.select().from(jobs).where(eq(jobs.id, scan.id));
+  assert.equal(scan.listingCursor, recoveredCursor, "a failed page must not advance the durable cursor");
+  assert.equal(scan.attempts, 1);
+
+  failing = false;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    await db.update(jobs).set({ nextAttemptAt: new Date(0) }).where(eq(jobs.groupId, pagedGroup));
+    await processPhotoCleanups(pagedGroup);
+    const remaining = await db.select({ id: jobs.id }).from(jobs).where(eq(jobs.groupId, pagedGroup)).limit(1);
+    if (!remaining.length) break;
+  }
+
+  assert.equal((await db.select().from(jobs).where(eq(jobs.groupId, pagedGroup))).length, 0);
+  for (const path of expectedPaths) assert.equal(await exists(path), false, `${path} should be removed after all pages resume`);
+});
+
+test("deleted-group scanning runs a fresh prefix pass after signed uploads expire", { skip: live }, async () => {
+  await db.transaction(tx => queueGroupPhotoCleanup(tx, finalScanGroup));
+  await db.update(jobs).set({ nextAttemptAt: new Date(0) }).where(eq(jobs.groupId, finalScanGroup));
+  await processPhotoCleanups(finalScanGroup);
+  let [scan] = await db.select().from(jobs).where(eq(jobs.groupId, finalScanGroup));
+  assert.ok(scan?.scanCompletedAt, "the initial empty scan should be durably marked complete");
+
+  // This simulates an authorized signed PUT that completes after the first pass.
+  const lateUpload = `/objects/uploads/${finalScanGroup}/${user}/${randomUUID()}`;
+  objects.add(lateUpload);
+  paths.push(lateUpload);
+  await db.update(jobs).set({
+    requestedAt: new Date(Date.now() - 17 * 60_000),
+    nextAttemptAt: new Date(0),
+  }).where(eq(jobs.id, scan.id));
+
+  await processPhotoCleanups(finalScanGroup);
+  assert.equal((await db.select().from(jobs).where(and(eq(jobs.groupId, finalScanGroup), eq(jobs.objectPath, "")))).length, 0);
+  assert.equal((await db.select().from(jobs).where(and(eq(jobs.groupId, finalScanGroup), eq(jobs.objectPath, lateUpload)))).length, 1);
+
+  await db.update(jobs).set({ nextAttemptAt: new Date(0) }).where(eq(jobs.groupId, finalScanGroup));
+  await processPhotoCleanups(finalScanGroup);
+  assert.equal(await exists(lateUpload), false, "the late upload discovered in the final pass should be removed");
+  assert.equal((await db.select().from(jobs).where(eq(jobs.groupId, finalScanGroup))).length, 0);
 });

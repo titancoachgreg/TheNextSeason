@@ -1,4 +1,5 @@
 import { and, eq, lte, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { db, fishingCatchesTable as catches, fishingPhotoCleanupsTable as jobs } from "@workspace/db";
 import { ObjectNotFoundError, ObjectStorageService, objectStorageClient } from "./objectStorage";
 import { logger } from "./logger";
@@ -6,6 +7,8 @@ import { logger } from "./logger";
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const storage = new ObjectStorageService();
 const SETTLE_MS = 16 * 60_000; // Signed PUTs can still finish for 15 minutes.
+const LIST_PAGE_SIZE = 100;
+const SCAN_LEASE_MS = 5 * 60_000;
 const legacyPattern = /^\/objects\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function isGroupPhoto(path: string, groupId: string): boolean {
@@ -61,21 +64,131 @@ function isMissing(error: unknown): boolean {
   return error instanceof ObjectNotFoundError || (error as { code?: number })?.code === 404;
 }
 
-async function listGroupUploads(groupId: string): Promise<string[]> {
+interface GroupUploadPage {
+  paths: string[];
+  nextCursor: string | null;
+}
+
+async function listGroupUploadsPage(groupId: string, cursor: string | null): Promise<GroupUploadPage> {
   if (!/^[\w-]+$/.test(groupId)) throw new Error("Invalid group ID");
   const dir = storage.getPrivateObjectDir().replace(/^\/|\/$/g, "");
   const slash = dir.indexOf("/");
   if (slash < 1) throw new Error("Invalid private object directory");
   const root = `${dir.slice(slash + 1)}/`;
-  const [files] = await objectStorageClient.bucket(dir.slice(0, slash)).getFiles({ prefix: `${root}uploads/${groupId}/` });
-  return files.map(file => `/objects/${file.name.slice(root.length)}`).filter(path => isGroupPhoto(path, groupId));
+  const [files, nextQuery] = await objectStorageClient.bucket(dir.slice(0, slash)).getFiles({
+    prefix: `${root}uploads/${groupId}/`,
+    autoPaginate: false,
+    maxResults: LIST_PAGE_SIZE,
+    ...(cursor ? { pageToken: cursor } : {}),
+  });
+  return {
+    paths: files.map(file => `/objects/${file.name.slice(root.length)}`).filter(path => isGroupPhoto(path, groupId)),
+    nextCursor: nextQuery.pageToken ?? null,
+  };
+}
+
+interface GroupScanClaim {
+  id: string;
+  groupId: string;
+  requestedAt: Date;
+  cursor: string | null;
+  scanStartedAt: Date;
+  leaseId: string;
+}
+
+async function claimGroupScan(id: string): Promise<GroupScanClaim | null> {
+  return db.transaction(async tx => {
+    const [job] = await tx.select().from(jobs)
+      .where(and(eq(jobs.id, id), eq(jobs.objectPath, ""), lte(jobs.nextAttemptAt, new Date())))
+      .for("update", { skipLocked: true });
+    if (!job) return null;
+    const now = new Date();
+    const finalScanDue = job.scanCompletedAt !== null
+      && now.getTime() >= job.requestedAt.getTime() + SETTLE_MS;
+    const cursor = finalScanDue ? null : job.listingCursor;
+    const scanStartedAt = finalScanDue || job.scanStartedAt === null ? now : job.scanStartedAt;
+    const leaseId = randomUUID();
+    await tx.update(jobs).set({
+      ...(finalScanDue ? { listingCursor: null, scanCompletedAt: null } : {}),
+      ...(finalScanDue || job.scanStartedAt === null ? { scanStartedAt } : {}),
+      scanLeaseId: leaseId,
+      nextAttemptAt: new Date(now.getTime() + SCAN_LEASE_MS),
+    }).where(eq(jobs.id, id));
+    return {
+      id,
+      groupId: job.groupId,
+      requestedAt: job.requestedAt,
+      cursor,
+      scanStartedAt,
+      leaseId,
+    };
+  });
+}
+
+async function recordGroupScanFailure(claim: GroupScanClaim): Promise<void> {
+  await db.transaction(async tx => {
+    const [job] = await tx.select().from(jobs)
+      .where(and(eq(jobs.id, claim.id), eq(jobs.scanLeaseId, claim.leaseId)))
+      .for("update", { skipLocked: true });
+    if (!job) return;
+    await tx.update(jobs).set({
+      attempts: job.attempts + 1,
+      scanLeaseId: null,
+      nextAttemptAt: new Date(Date.now() + Math.min(60 * 60_000, 30_000 * 2 ** Math.min(job.attempts, 7))),
+    }).where(eq(jobs.id, claim.id));
+  });
+}
+
+async function saveGroupScanPage(claim: GroupScanClaim, page: GroupUploadPage): Promise<void> {
+  await db.transaction(async tx => {
+    const [job] = await tx.select().from(jobs)
+      .where(and(eq(jobs.id, claim.id), eq(jobs.scanLeaseId, claim.leaseId)))
+      .for("update", { skipLocked: true });
+    if (!job) return;
+
+    await queuePhotoCleanup(tx, claim.groupId, page.paths, claim.requestedAt);
+    const completedAt = page.nextCursor ? null : new Date();
+    if (completedAt && claim.scanStartedAt.getTime() >= claim.requestedAt.getTime() + SETTLE_MS) {
+      await tx.delete(jobs).where(eq(jobs.id, claim.id));
+      return;
+    }
+
+    const nextAttemptAt = page.nextCursor
+      ? new Date()
+      : new Date(claim.requestedAt.getTime() + SETTLE_MS);
+    await tx.update(jobs).set({
+      listingCursor: page.nextCursor,
+      scanCompletedAt: completedAt,
+      scanLeaseId: null,
+      attempts: 0,
+      nextAttemptAt,
+    }).where(eq(jobs.id, claim.id));
+  });
+}
+
+async function processGroupScan(id: string): Promise<void> {
+  const claim = await claimGroupScan(id);
+  if (!claim) return;
+  try {
+    // Storage latency is kept outside both the claim and page-commit transactions.
+    const page = await listGroupUploadsPage(claim.groupId, claim.cursor);
+    await saveGroupScanPage(claim, page);
+  } catch {
+    try { await recordGroupScanFailure(claim); }
+    catch { /* The durable lease expires and makes this page claimable again. */ }
+    logger.warn({ cleanupId: id }, "Photo prefix scan deferred; durable job will retry");
+  }
 }
 
 export async function processPhotoCleanups(onlyGroupId?: string): Promise<void> {
   const due = await db.select({ id: jobs.id, objectPath: jobs.objectPath }).from(jobs).where(and(
     lte(jobs.nextAttemptAt, new Date()), onlyGroupId ? eq(jobs.groupId, onlyGroupId) : undefined,
   )).orderBy(jobs.nextAttemptAt).limit(20);
-  for (const { id, objectPath } of due) {
+  const results = await Promise.allSettled(due.map(async ({ id, objectPath }) => {
+    if (objectPath === "") {
+      await processGroupScan(id);
+      return;
+    }
     await db.transaction(async tx => {
       // Same lock order as photo detachment: photo first, then job row.
       if (objectPath) await lockPhoto(tx, objectPath);
@@ -84,10 +197,7 @@ export async function processPhotoCleanups(onlyGroupId?: string): Promise<void> 
       if (!job) return;
       let complete = false;
       try {
-        if (job.objectPath === "") {
-          await queuePhotoCleanup(tx, job.groupId, await listGroupUploads(job.groupId), job.requestedAt);
-          complete = Date.now() >= job.requestedAt.getTime() + SETTLE_MS;
-        } else if (!isGroupPhoto(job.objectPath, job.groupId) && !isLegacyPhoto(job.objectPath)) {
+        if (!isGroupPhoto(job.objectPath, job.groupId) && !isLegacyPhoto(job.objectPath)) {
           // Defense in depth: a bad queued path must never reach storage.
           logger.error({ cleanupId: id }, "Rejected unsafe photo cleanup path");
           complete = true;
@@ -113,7 +223,9 @@ export async function processPhotoCleanups(onlyGroupId?: string): Promise<void> 
         nextAttemptAt: new Date(Date.now() + Math.min(60 * 60_000, 30_000 * 2 ** Math.min(job.attempts, 7))),
       }).where(eq(jobs.id, id));
     });
-  }
+  }));
+  const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+  if (failed) throw failed.reason;
 }
 
 export function startPhotoCleanupWorker(): void {
