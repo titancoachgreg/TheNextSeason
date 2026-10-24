@@ -501,7 +501,7 @@ router.delete("/catches/:catchId", async (req, res): Promise<void> => {
     return;
   }
   const [existing] = await db
-    .select({ id: fishingCatchesTable.id, createdByUserId: fishingCatchesTable.createdByUserId })
+    .select({ id: fishingCatchesTable.id })
     .from(fishingCatchesTable)
     .where(and(eq(fishingCatchesTable.id, params.data.catchId), eq(fishingCatchesTable.groupId, context.group.id)))
     .limit(1);
@@ -509,8 +509,8 @@ router.delete("/catches/:catchId", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Catch not found" });
     return;
   }
-  if (existing.createdByUserId !== userId && context.membership.role === "member") {
-    res.status(403).json({ error: "You can only delete catches you recorded" });
+  if (!["owner", "admin"].includes(context.membership.role)) {
+    res.status(403).json({ error: "Only group admins and owners can delete catches" });
     return;
   }
   await db.transaction(async tx => {

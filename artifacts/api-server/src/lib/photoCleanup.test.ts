@@ -23,6 +23,7 @@ const live = process.env.PHOTO_CLEANUP_LIVE_STORAGE === "1";
 const storage = new ObjectStorageService();
 const user = `user_photo_test_${randomUUID()}`;
 const member = `user_photo_test_${randomUUID()}`;
+const admin = `user_photo_test_${randomUUID()}`;
 const group = randomUUID();
 const otherGroup = randomUUID();
 const pagedGroup = randomUUID();
@@ -86,12 +87,13 @@ before(async () => {
     if (live) return originalDelete.call(this, path);
     if (!objects.delete(path)) throw new ObjectNotFoundError();
   });
-  await db.insert(users).values([user, member].map(id => ({ id, displayName: "Synthetic photo test", email: `${id}@example.com` })));
+  await db.insert(users).values([user, member, admin].map(id => ({ id, displayName: "Synthetic photo test", email: `${id}@example.com` })));
   await db.insert(groups).values([group, otherGroup].map(id => ({ id, name: "Synthetic photo test", ownerUserId: user, inviteCode: randomUUID() })));
   await db.insert(members).values([
     { groupId: group, userId: user, role: "owner" },
     { groupId: otherGroup, userId: user, role: "owner" },
     { groupId: group, userId: member, role: "member" },
+    { groupId: group, userId: admin, role: "admin" },
   ]);
   await db.insert(species).values({ id: speciesId, name: "Synthetic photo test", slug: randomUUID() });
   const shared = await upload(group);
@@ -100,7 +102,7 @@ before(async () => {
   const loose = await upload(group);
   assert.ok(loose);
   await db.insert(catches).values(catchIds.map((id, i) => ({
-    id, groupId: i === 5 ? otherGroup : group, speciesId, anglerUserId: user, createdByUserId: user,
+    id, groupId: i === 5 ? otherGroup : group, speciesId, anglerUserId: user, createdByUserId: i === 0 ? member : user,
     caughtAt: new Date(), photoPath: i < 2 ? shared : i === 2 ? single : foreign,
   })));
   const app = express();
@@ -131,7 +133,7 @@ after(async () => {
     await db.delete(members).where(inArray(members.groupId, [group, otherGroup]));
     await db.delete(groups).where(inArray(groups.id, [group, otherGroup]));
     await db.delete(jobs).where(inArray(jobs.groupId, [group, otherGroup, pagedGroup, finalScanGroup]));
-    await db.delete(users).where(inArray(users.id, [user, member]));
+    await db.delete(users).where(inArray(users.id, [user, member, admin]));
     await db.delete(species).where(eq(species.id, speciesId));
   } finally { await pool.end(); }
 });
@@ -210,9 +212,11 @@ test("rejects unsafe and cross-group photo attachments", async () => {
   assert.equal((await request("/storage/uploads", "DELETE", { objectPath: paths[2] })).status, 403);
 });
 
-test("catch deletion is authorized, atomic and retryable; shared references retain bytes", async () => {
+test("only admins and owners can delete catches; cleanup remains atomic and retryable", async () => {
   assert.equal((await request(`/catches/${catchIds[0]}`, "DELETE", undefined, null)).status, 401);
+  // Members cannot delete even a catch they recorded.
   assert.equal((await request(`/catches/${catchIds[0]}`, "DELETE", undefined, member)).status, 403);
+  assert.equal((await request(`/catches/${catchIds[1]}`, "DELETE", undefined, member)).status, 403);
   await assert.rejects(db.transaction(async tx => {
     const removed = await tx.delete(catches).where(eq(catches.id, catchIds[0])).returning({ photoPath: catches.photoPath });
     await queuePhotoCleanup(tx, group, removed.map(row => row.photoPath));
@@ -220,9 +224,10 @@ test("catch deletion is authorized, atomic and retryable; shared references reta
   }), /Synthetic rollback/);
   assert.equal((await db.select().from(jobs).where(eq(jobs.groupId, group))).length, 0);
   assert.equal((await db.select().from(catches).where(eq(catches.id, catchIds[0]))).length, 1);
+  // Admins can delete catches recorded by other group members.
+  assert.equal((await request(`/catches/${catchIds[2]}`, "DELETE", undefined, admin)).status, 204);
   failing = true;
   assert.equal((await request(`/catches/${catchIds[0]}`, "DELETE")).status, 204);
-  assert.equal((await request(`/catches/${catchIds[2]}`, "DELETE")).status, 204);
   await processPhotoCleanups(group);
   const queued = await db.select().from(jobs).where(eq(jobs.groupId, group));
   assert.equal(queued.length, 2);
