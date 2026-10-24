@@ -33,7 +33,11 @@ const router: IRouter = Router();
 router.use(requireAuth);
 
 router.get("/catches", async (req, res): Promise<void> => {
-  const params = ListCatchesQueryParams.safeParse(req.query);
+  const params = ListCatchesQueryParams.safeParse({
+    ...req.query,
+    ...(typeof req.query.from === "string" ? { from: new Date(req.query.from) } : {}),
+    ...(typeof req.query.to === "string" ? { to: new Date(req.query.to) } : {}),
+  });
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;

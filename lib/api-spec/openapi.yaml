@@ -551,11 +551,13 @@ paths:
             format: uuid
         - in: query
           name: from
+          description: Inclusive lower timestamp bound; applies to returned catches and both totals.
           schema:
             type: string
             format: date-time
         - in: query
           name: to
+          description: Inclusive upper timestamp bound; applies to returned catches and both totals.
           schema:
             type: string
             format: date-time

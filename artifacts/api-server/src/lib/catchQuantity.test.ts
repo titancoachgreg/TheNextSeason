@@ -294,3 +294,52 @@ test("batch fish counts save once and count correctly through history and stats"
   assert.equal((await request(`/catches/${concurrentBatch.id}`)).status, 200);
   assert.equal((await (await request(`/catches/${concurrentBatch.id}`)).json() as { quantity: number }).quantity, 1);
 });
+
+test("date-filtered history totals match catches on the inclusive range boundaries", async () => {
+  await db.insert(catches).values([
+    {
+      groupId, speciesId, quantity: 2, anglerUserId: userId, createdByUserId: userId,
+      caughtAt: new Date("2001-05-02T23:59:59.999Z"),
+    },
+    {
+      groupId, speciesId, quantity: 3, anglerUserId: userId, createdByUserId: userId,
+      caughtAt: new Date("2001-05-03T00:00:00.000Z"),
+    },
+    {
+      groupId, speciesId, quantity: 5, anglerUserId: userId, createdByUserId: userId,
+      caughtAt: new Date("2001-05-05T23:59:59.999Z"),
+    },
+    {
+      groupId, speciesId, quantity: 7, anglerUserId: userId, createdByUserId: userId,
+      caughtAt: new Date("2001-05-06T00:00:00.000Z"),
+    },
+  ]);
+
+  const matchingResponse = await request(
+    "/catches?from=2001-05-03T00%3A00%3A00.000Z&to=2001-05-05T23%3A59%3A59.999Z",
+  );
+  assert.equal(matchingResponse.status, 200, await matchingResponse.clone().text());
+  const matchingHistory = await matchingResponse.json() as {
+    catches: Array<{ caughtAt: string; quantity: number }>;
+    total: number;
+    totalFish: number;
+  };
+  assert.deepEqual(
+    matchingHistory.catches.map(record => record.caughtAt).sort(),
+    ["2001-05-03T00:00:00.000Z", "2001-05-05T23:59:59.999Z"],
+  );
+  assert.equal(matchingHistory.catches.reduce((sum, record) => sum + record.quantity, 0), 8);
+  assert.equal(matchingHistory.total, 2);
+  assert.equal(matchingHistory.totalFish, 8);
+
+  const emptyHistory = await (await request(
+    "/catches?from=2001-05-04T00%3A00%3A00.000Z&to=2001-05-04T23%3A59%3A59.999Z",
+  )).json() as {
+    catches: Array<unknown>;
+    total: number;
+    totalFish: number;
+  };
+  assert.equal(emptyHistory.catches.length, 0);
+  assert.equal(emptyHistory.total, 0);
+  assert.equal(emptyHistory.totalFish, 0);
+});
