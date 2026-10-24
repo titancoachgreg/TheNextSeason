@@ -7,7 +7,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
-import { AccountCard, AcceptInvitationPage, activeGroupKey, EmailInviteForm, GroupInvitationList, GroupSwitcher, MemberRoleControl, MyGroupInvitations } from "@/components/AccountAndGroups";
+import { AccountCard, AcceptInvitationPage, activeGroupKey, EmailInviteForm, GroupInvitationList, GroupSwitcher, MemberRoleControl, GroupMembershipActions, MyGroupInvitations } from "@/components/AccountAndGroups";
 import { DeleteGroupCard } from "@/components/DeleteGroupCard";
 import { RenameGroupForm } from "@/components/RenameGroupForm";
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
@@ -312,7 +312,7 @@ function GroupSetupGate() {const {isSignedIn,isLoaded}=useUser();if(!isLoaded)re
 
 function SettingsPage() {
   const timeZone=useUserTimeZone();const formatDate=(value:string)=>accountDate(value,timeZone);
-  const q=useGetCurrentGroup();const me=useGetMe();const rotate=useRotateGroupInvite();const remove=useRemoveGroupMember();const [copied,setCopied]=useState(false);
+  const q=useGetCurrentGroup({query:{refetchInterval:30000}});const me=useGetMe();const rotate=useRotateGroupInvite();const remove=useRemoveGroupMember();const [copied,setCopied]=useState(false);
   const copy=async()=>{if(!q.data?.inviteCode)return;await navigator.clipboard.writeText(q.data.inviteCode);setCopied(true);window.setTimeout(()=>setCopied(false),2000)};
   if(q.isLoading)return <Shell title="Group settings"><LoadingRows/></Shell>;
   if(q.isError||!q.data)return <Shell title="Group settings"><div className="settings-empty"><div className="empty-icon"><Users/></div><h2>You’re not in a group yet</h2><p>Create a crew logbook or join with an invite code.</p><Button href="/group/setup">Set up your group <ArrowRight size={16}/></Button></div></Shell>;
@@ -324,6 +324,7 @@ function SettingsPage() {
       {["owner","admin"].includes(g.role)&&<section className="settings-card"><h2>Invite by email</h2><p>The recipient signs up or signs in, then accepts your invitation.</p><EmailInviteForm/></section>}
       {["owner","admin"].includes(g.role)&&<GroupInvitationList key={g.id} groupId={g.id}/>}
       {["owner","admin"].includes(g.role)&&<section className="settings-card"><h2>Member roles</h2>{g.members.filter(m=>m.role!=="owner"&&m.userId!==me.data?.user.id).map(m=><div className="settings-detail" key={m.userId}><span>{m.displayName}</span><MemberRoleControl memberId={m.userId} role={m.role}/></div>)}</section>}
+      <GroupMembershipActions key={`membership:${g.id}`} group={g} userId={me.data?.user.id}/>
     </div><div className="settings-privacy"><ShieldCheck size={19}/><div><strong>Private by design</strong><p>Only group members can view catches, notes, and fishing locations.</p></div></div>
     {g.role==="owner"&&<DeleteGroupCard key={`${g.id}:${g.name}`} groupId={g.id} groupName={g.name}/>}
   </Shell>;

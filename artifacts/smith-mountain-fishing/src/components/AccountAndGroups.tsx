@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useGetMe, type AccountGroupInvitation, type GroupInvitation } from "@workspace/api-client-react";
+import { useGetMe, useLeaveCurrentGroup, useTransferGroupOwnership, type AccountGroupInvitation, type GroupDetail, type GroupInvitation } from "@workspace/api-client-react";
 import { TimeZoneSetting } from "./UserTimeZone";
 import { pendingInvitationKey, resolvePendingInvitation } from "@/lib/invitationContext";
 
@@ -229,6 +229,65 @@ export function MemberRoleControl({ memberId, role }: { memberId: string; role: 
     } catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   }}><option value="member">Member</option><option value="admin">Admin</option></select>{error && <small role="alert">{error}</small>}</div>;
+}
+
+export function GroupMembershipActions({ group, userId }: { group: GroupDetail; userId?: string }) {
+  const cache = useQueryClient();
+  // Target the group shown in this card, including when no preference is stored yet.
+  const request = { headers: { "x-fishing-group-id": group.id } };
+  const leave = useLeaveCurrentGroup({ request });
+  const transfer = useTransferGroupOwnership({ request });
+  const [memberId, setMemberId] = useState("");
+  const [message, setMessage] = useState("");
+  const candidates = group.members.filter(member => member.userId !== userId);
+  const target = candidates.find(member => member.userId === memberId);
+  const owner = group.role === "owner";
+  const busy = leave.isPending || transfer.isPending;
+  const transferOwnership = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!target || !window.confirm(`Make ${target.displayName} the owner of "${group.name}"? They will control ownership and group deletion. You will become an admin and can then leave.`)) return;
+    setMessage("");
+    try {
+      await transfer.mutateAsync({ data: { groupId: group.id, memberId: target.userId } });
+      setMemberId("");
+      setMessage(`Ownership transferred to ${target.displayName}. You are now an admin and can leave this group.`);
+      await cache.invalidateQueries();
+    } catch (error) {
+      setMessage((error as Error).message);
+      await cache.invalidateQueries();
+    }
+  };
+  const leaveGroup = async () => {
+    if (!window.confirm(`Leave "${group.name}"? You will lose access to its logbook. Your shared catches and locations will stay with the group. You will need an invitation to rejoin.`)) return;
+    setMessage("");
+    try {
+      const result = await leave.mutateAsync({ data: { groupId: group.id } });
+      if (result.nextGroupId) localStorage.setItem(activeGroupKey, result.nextGroupId);
+      else localStorage.removeItem(activeGroupKey);
+      // A full navigation discards every group-scoped query and any open catch editor.
+      window.location.assign(`${import.meta.env.BASE_URL.replace(/\/$/, "")}${result.nextGroupId ? "/settings" : "/group/setup"}`);
+    } catch (error) {
+      setMessage((error as Error).message);
+      await cache.invalidateQueries();
+    }
+  };
+  return <section className="settings-card" aria-label="Group membership">
+    <h2>Group membership</h2>
+    {owner ? <>
+      <p>Before you can leave, transfer ownership to another member. You will become an admin; the new owner will control ownership and group deletion.</p>
+      {candidates.length ? <form onSubmit={transferOwnership}>
+        <label className="field"><span>New group owner</span>
+          <select required value={target ? memberId : ""} onChange={event => setMemberId(event.target.value)} disabled={busy} data-testid="select-new-owner">
+            <option value="">Choose an existing member</option>
+            {candidates.map(member => <option key={member.userId} value={member.userId}>{member.displayName} ({member.role})</option>)}
+          </select>
+        </label>
+        <button className="account-action" type="submit" disabled={busy || !target} data-testid="button-transfer-ownership">{transfer.isPending ? "Transferring…" : "Transfer ownership"}</button>
+      </form> : <p>You are the only member. Invite someone to join before transferring ownership. You can also permanently delete the group using the separate deletion controls.</p>}
+    </> : <p>Leaving removes your access, not the group’s catches or locations. You will need an invitation to rejoin.</p>}
+    <button className="account-link" type="button" disabled={owner || busy} onClick={() => void leaveGroup()} data-testid="button-leave-group">{leave.isPending ? "Leaving…" : "Leave group"}</button>
+    {message && <p role="status">{message}</p>}
+  </section>;
 }
 
 export function AcceptInvitationPage() {

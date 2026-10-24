@@ -274,6 +274,32 @@ export const GetCurrentGroupResponse = zod.object({
 
 
 /**
+ * @summary Leave the selected group without deleting its shared records
+ */
+export const LeaveCurrentGroupBody = zod.object({
+  "groupId": zod.string().uuid()
+})
+
+export const LeaveCurrentGroupResponse = zod.object({
+  "nextGroupId": zod.string().uuid().nullable()
+})
+
+
+/**
+ * @summary Transfer sole ownership to an existing member and become an admin
+ */
+
+
+
+export const TransferGroupOwnershipBody = zod.object({
+  "groupId": zod.string().uuid(),
+  "memberId": zod.string().min(1)
+})
+
+export const TransferGroupOwnershipResponse = zod.void()
+
+
+/**
  * @summary Rotate the group's invite code (owner/admin only)
  */
 export const RotateGroupInviteResponse = zod.object({
@@ -584,7 +610,7 @@ export const GetCatchTimelineQueryParams = zod.object({
 export const getCatchTimelineResponseStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const getCatchTimelineResponseEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const getCatchTimelineResponsePointsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
-export const getCatchTimelineResponseCountMin = 0;
+export const getCatchTimelineResponsePointsItemCountMin = 0;
 
 
 
@@ -595,9 +621,9 @@ export const GetCatchTimelineResponse = zod.object({
   "startDate": zod.string().regex(getCatchTimelineResponseStartDateRegExp).describe('Local calendar date'),
   "endDate": zod.string().regex(getCatchTimelineResponseEndDateRegExp).describe('Inclusive local calendar date'),
   "points": zod.array(zod.object({
-  "date": zod.string().regex(getCatchTimelineResponsePointsItemDateRegExp).describe('Local calendar date of the bucket start')
-})),
-  "count": zod.number().int().min(getCatchTimelineResponseCountMin).optional().describe('Individual fish')
+  "date": zod.string().regex(getCatchTimelineResponsePointsItemDateRegExp).describe('Local calendar date of the bucket start'),
+  "count": zod.number().int().min(getCatchTimelineResponsePointsItemCountMin).describe('Individual fish, including batch quantities, in this timeline bucket')
+}))
 })
 
 

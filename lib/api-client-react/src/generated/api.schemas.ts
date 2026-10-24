@@ -40,6 +40,11 @@ export type CatchTimelinePointsItem = {
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
   date: string;
+  /**
+     * Individual fish, including batch quantities, in this timeline bucket
+     * @minimum 0
+     */
+  count: number;
 };
 
 export interface CatchTimeline {
@@ -57,11 +62,6 @@ export interface CatchTimeline {
      */
   endDate: string;
   points: CatchTimelinePointsItem[];
-  /**
-     * Individual fish
-     * @minimum 0
-     */
-  count?: number;
 }
 
 export type AccountDeletionConfirmationConfirmation = typeof AccountDeletionConfirmationConfirmation[keyof typeof AccountDeletionConfirmationConfirmation];
@@ -138,6 +138,21 @@ export interface AccountGroupInvitation {
 
 export interface GroupInvitationAcceptance {
   groupId: string;
+}
+
+export interface GroupDepartureInput {
+  groupId: string;
+}
+
+export interface GroupDeparture {
+  /** @nullable */
+  nextGroupId: string | null;
+}
+
+export interface GroupOwnershipTransfer {
+  groupId: string;
+  /** @minLength 1 */
+  memberId: string;
 }
 
 export interface GroupNameUpdate {

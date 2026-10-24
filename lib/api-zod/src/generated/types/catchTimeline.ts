@@ -24,9 +24,4 @@ export interface CatchTimeline {
      */
   endDate: string;
   points: CatchTimelinePointsItem[];
-  /**
-     * Individual fish
-     * @minimum 0
-     */
-  count?: number;
 }

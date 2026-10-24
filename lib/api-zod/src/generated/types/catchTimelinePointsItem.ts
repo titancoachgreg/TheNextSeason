@@ -12,4 +12,9 @@ export type CatchTimelinePointsItem = {
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
   date: string;
+  /**
+     * Individual fish, including batch quantities, in this timeline bucket
+     * @minimum 0
+     */
+  count: number;
 };

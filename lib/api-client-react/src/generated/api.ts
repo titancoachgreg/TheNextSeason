@@ -41,6 +41,8 @@ import type {
   GetSummaryParams,
   Group,
   GroupDeletionInput,
+  GroupDeparture,
+  GroupDepartureInput,
   GroupDetail,
   GroupEmailInvitation,
   GroupInput,
@@ -49,6 +51,7 @@ import type {
   GroupInvitationToken,
   GroupMemberRoleUpdate,
   GroupNameUpdate,
+  GroupOwnershipTransfer,
   HealthStatus,
   InviteResponse,
   JoinGroupInput,
@@ -1618,6 +1621,182 @@ export function useGetCurrentGroup<TData = Awaited<ReturnType<typeof getCurrentG
 
 
 
+
+export const getLeaveCurrentGroupUrl = () => {
+
+
+
+
+  return `/api/groups/current/leave`
+}
+
+/**
+ * @summary Leave the selected group without deleting its shared records
+ */
+export const leaveCurrentGroup = async (groupDepartureInput: GroupDepartureInput, options?: Parameters<typeof customFetch>[1]): Promise<GroupDeparture> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<GroupDeparture>(getLeaveCurrentGroupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(groupDepartureInput)
+  }
+);}
+
+
+
+
+
+export const getLeaveCurrentGroupMutationKey = () => ['leaveCurrentGroup'] as const;
+
+export const getLeaveCurrentGroupMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveCurrentGroup>>, TError,LeaveCurrentGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof leaveCurrentGroup>>, TError,LeaveCurrentGroupMutationVariables, TContext> => {
+
+const mutationKey = getLeaveCurrentGroupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof leaveCurrentGroup>>, LeaveCurrentGroupMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  leaveCurrentGroup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LeaveCurrentGroupMutationResult = NonNullable<Awaited<ReturnType<typeof leaveCurrentGroup>>>
+    export type LeaveCurrentGroupMutationBody = BodyType<GroupDepartureInput>
+    export type LeaveCurrentGroupMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | void>
+    export type LeaveCurrentGroupMutationVariables = {data: BodyType<GroupDepartureInput>}
+
+    /**
+ * @summary Leave the selected group without deleting its shared records
+ */
+export const useLeaveCurrentGroup = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveCurrentGroup>>, TError,LeaveCurrentGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof leaveCurrentGroup>>,
+        TError,
+        LeaveCurrentGroupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLeaveCurrentGroupMutationOptions(options), queryClient);
+    }
+
+export const getTransferGroupOwnershipUrl = () => {
+
+
+
+
+  return `/api/groups/current/ownership`
+}
+
+/**
+ * @summary Transfer sole ownership to an existing member and become an admin
+ */
+export const transferGroupOwnership = async (groupOwnershipTransfer: GroupOwnershipTransfer, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getTransferGroupOwnershipUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(groupOwnershipTransfer)
+  }
+);}
+
+
+
+
+
+export const getTransferGroupOwnershipMutationKey = () => ['transferGroupOwnership'] as const;
+
+export const getTransferGroupOwnershipMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transferGroupOwnership>>, TError,TransferGroupOwnershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transferGroupOwnership>>, TError,TransferGroupOwnershipMutationVariables, TContext> => {
+
+const mutationKey = getTransferGroupOwnershipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transferGroupOwnership>>, TransferGroupOwnershipMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  transferGroupOwnership(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransferGroupOwnershipMutationResult = NonNullable<Awaited<ReturnType<typeof transferGroupOwnership>>>
+    export type TransferGroupOwnershipMutationBody = BodyType<GroupOwnershipTransfer>
+    export type TransferGroupOwnershipMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type TransferGroupOwnershipMutationVariables = {data: BodyType<GroupOwnershipTransfer>}
+
+    /**
+ * @summary Transfer sole ownership to an existing member and become an admin
+ */
+export const useTransferGroupOwnership = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transferGroupOwnership>>, TError,TransferGroupOwnershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transferGroupOwnership>>,
+        TError,
+        TransferGroupOwnershipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransferGroupOwnershipMutationOptions(options), queryClient);
+    }
 
 export const getRotateGroupInviteUrl = () => {
 

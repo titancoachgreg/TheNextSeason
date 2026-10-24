@@ -383,6 +383,51 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /groups/current/leave:
+    post:
+      operationId: leaveCurrentGroup
+      tags: [fishing]
+      summary: Leave the selected group without deleting its shared records
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupDepartureInput" }
+      responses:
+        "200":
+          description: Membership removed and next joined group selected
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupDeparture" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Owners must transfer ownership before leaving
+  /groups/current/ownership:
+    post:
+      operationId: transferGroupOwnership
+      tags: [fishing]
+      summary: Transfer sole ownership to an existing member and become an admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupOwnershipTransfer" }
+      responses:
+        "204":
+          description: Ownership and membership roles updated atomically
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /groups/current/invite:
     post:
       operationId: rotateGroupInvite
@@ -783,7 +828,7 @@ components:
             required: [date, count]
             properties:
               date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', description: Local calendar date of the bucket start }
-        count: { type: integer, minimum: 0, description: Individual fish, including batch quantities, in this timeline bucket }
+              count: { type: integer, minimum: 0, description: "Individual fish, including batch quantities, in this timeline bucket" }
     AccountDeletionConfirmation:
       type: object
       required: [confirmation]
@@ -822,6 +867,22 @@ components:
       properties:
         groupId: { type: string, format: uuid }
       required: [groupId]
+    GroupDepartureInput:
+      type: object
+      required: [groupId]
+      properties:
+        groupId: { type: string, format: uuid }
+    GroupDeparture:
+      type: object
+      required: [nextGroupId]
+      properties:
+        nextGroupId: { type: ["string", "null"], format: uuid }
+    GroupOwnershipTransfer:
+      type: object
+      required: [groupId, memberId]
+      properties:
+        groupId: { type: string, format: uuid }
+        memberId: { type: string, minLength: 1 }
     GroupNameUpdate:
       type: object
       required: [groupId, name]
