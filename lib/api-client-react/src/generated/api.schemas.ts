@@ -805,6 +805,7 @@ groupId: string;
 export type ListCatchesParams = {
 speciesId?: string;
 anglerUserId?: string;
+savedLocationId?: string;
 from?: string;
 to?: string;
 /**
@@ -820,6 +821,7 @@ offset?: number;
 
 export type GetCatchTimelineParams = {
 anglerUserId?: string;
+savedLocationId?: string;
 /**
  * @maxLength 64
  */
@@ -839,5 +841,6 @@ export const GetCatchTimelinePeriod = {
 
 export type GetSummaryParams = {
 anglerUserId?: string;
+savedLocationId?: string;
 };
 

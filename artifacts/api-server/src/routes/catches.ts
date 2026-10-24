@@ -52,6 +52,7 @@ router.get("/catches", async (req, res): Promise<void> => {
   const filters = [eq(fishingCatchesTable.groupId, context.group.id)];
   if (params.data.speciesId) filters.push(eq(fishingCatchesTable.speciesId, params.data.speciesId));
   if (params.data.anglerUserId) filters.push(eq(fishingCatchesTable.anglerUserId, params.data.anglerUserId));
+  if (params.data.savedLocationId) filters.push(eq(fishingCatchesTable.savedLocationId, params.data.savedLocationId));
   if (params.data.from) filters.push(gte(fishingCatchesTable.caughtAt, toDate(params.data.from)));
   if (params.data.to) filters.push(lte(fishingCatchesTable.caughtAt, toDate(params.data.to)));
   const where = and(...filters);

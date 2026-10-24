@@ -9,6 +9,7 @@
 export type ListCatchesParams = {
 speciesId?: string;
 anglerUserId?: string;
+savedLocationId?: string;
 from?: Date;
 to?: Date;
 /**

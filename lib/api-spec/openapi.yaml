@@ -545,6 +545,11 @@ paths:
           schema:
             type: string
         - in: query
+          name: savedLocationId
+          schema:
+            type: string
+            format: uuid
+        - in: query
           name: from
           schema:
             type: string
@@ -722,6 +727,9 @@ paths:
           name: anglerUserId
           schema: { type: string }
         - in: query
+          name: savedLocationId
+          schema: { type: string, format: uuid }
+        - in: query
           name: timeZone
           schema: { type: string, maxLength: 64 }
         - in: query
@@ -750,6 +758,12 @@ paths:
           required: false
           schema:
             type: string
+        - in: query
+          name: savedLocationId
+          required: false
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Catch totals and personal bests

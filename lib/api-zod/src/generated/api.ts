@@ -435,6 +435,7 @@ export const listCatchesQueryOffsetMin = 0;
 export const ListCatchesQueryParams = zod.object({
   "speciesId": zod.coerce.string().optional(),
   "anglerUserId": zod.coerce.string().optional(),
+  "savedLocationId": zod.coerce.string().uuid().optional(),
   "from": zod.date().optional(),
   "to": zod.date().optional(),
   "limit": zod.coerce.number().int().min(1).max(listCatchesQueryLimitMax).default(listCatchesQueryLimitDefault),
@@ -771,6 +772,7 @@ export const getCatchTimelineQueryPeriodDefault = `all`;
 
 export const GetCatchTimelineQueryParams = zod.object({
   "anglerUserId": zod.coerce.string().optional(),
+  "savedLocationId": zod.coerce.string().uuid().optional(),
   "timeZone": zod.coerce.string().max(getCatchTimelineQueryTimeZoneMax).optional(),
   "period": zod.enum(['30d', '90d', '365d', 'all']).default(getCatchTimelineQueryPeriodDefault)
 })
@@ -799,7 +801,8 @@ export const GetCatchTimelineResponse = zod.object({
  * @summary Get selected group and angler statistics
  */
 export const GetSummaryQueryParams = zod.object({
-  "anglerUserId": zod.coerce.string().optional()
+  "anglerUserId": zod.coerce.string().optional(),
+  "savedLocationId": zod.coerce.string().uuid().optional()
 })
 
 export const getSummaryResponseHeaviestCatchOneQuantityMax = 1000;

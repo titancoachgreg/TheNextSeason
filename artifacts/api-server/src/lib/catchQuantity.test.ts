@@ -7,7 +7,7 @@ import { clerkClient } from "@clerk/express";
 import { eq } from "drizzle-orm";
 import {
   db, pool, fishingCatchesTable as catches, fishingGroupsTable as groups,
-  fishingGroupMembersTable as members, fishSpeciesTable as species,
+  fishingGroupMembersTable as members, fishingSavedLocationsTable as locations, fishSpeciesTable as species,
   fishingUsersTable as users,
 } from "@workspace/db";
 import catchRouter from "../routes/catches";
@@ -18,6 +18,7 @@ const suffix = randomUUID();
 const userId = `catch-quantity-${suffix}`;
 const otherAnglerUserId = `catch-quantity-angler-${suffix}`;
 const groupId = randomUUID();
+const savedLocationId = randomUUID();
 const speciesId = randomUUID();
 const otherSpeciesId = randomUUID();
 const email = `${userId}@example.com`;
@@ -38,6 +39,10 @@ before(async () => {
     { groupId, userId, role: "owner" },
     { groupId, userId: otherAnglerUserId, role: "member" },
   ]);
+  await db.insert(locations).values({
+    id: savedLocationId, groupId, name: "Saved spot fixture",
+    latitude: 37.073, longitude: -79.604, createdByUserId: userId,
+  });
   await db.insert(species).values([
     { id: speciesId, name: "Synthetic Bass", slug: `synthetic-bass-${suffix}` },
     { id: otherSpeciesId, name: "Synthetic Crappie", slug: `synthetic-crappie-${suffix}` },
@@ -65,6 +70,7 @@ after(async () => {
   if (server) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   try {
     await db.delete(catches).where(eq(catches.groupId, groupId));
+    await db.delete(locations).where(eq(locations.id, savedLocationId));
     await db.delete(members).where(eq(members.groupId, groupId));
     await db.delete(groups).where(eq(groups.id, groupId));
     await db.delete(species).where(eq(species.id, speciesId));
@@ -138,6 +144,7 @@ test("batch fish counts save once and count correctly through history and stats"
     caughtAt: currentTime,
     latitude: 37.073,
     longitude: -79.604,
+    savedLocationId: index < 40 ? savedLocationId : null,
   })));
 
   const allFish = 2 + batchQuantities.reduce((sum, quantity) => sum + quantity, 0);
@@ -167,6 +174,26 @@ test("batch fish counts save once and count correctly through history and stats"
   };
   assert.equal(ownerHistory.total, 152);
   assert.equal(ownerHistory.totalFish, ownerFish);
+
+  const savedSpotFish = batchQuantities.slice(0, 40).reduce((sum, quantity) => sum + quantity, 0);
+  const spotHistory = await (await request(`/catches?savedLocationId=${savedLocationId}&limit=200`)).json() as {
+    total: number; totalFish: number;
+  };
+  assert.equal(spotHistory.total, 40);
+  assert.equal(spotHistory.totalFish, savedSpotFish);
+  const spotSummary = await (await request(`/stats/summary?savedLocationId=${savedLocationId}`)).json() as {
+    totalCatches: number; personalCatchCount: number;
+  };
+  assert.equal(spotSummary.totalCatches, savedSpotFish);
+  assert.equal(spotSummary.personalCatchCount, savedSpotFish);
+  const spotTimeline = await (await request(`/stats/timeline?period=all&timeZone=UTC&savedLocationId=${savedLocationId}`)).json() as {
+    points: Array<{ count: number }>;
+  };
+  assert.equal(spotTimeline.points.reduce((sum, point) => sum + point.count, 0), savedSpotFish);
+  const anglerAndSpotSummary = await (await request(`/stats/summary?anglerUserId=${encodeURIComponent(otherAnglerUserId)}&savedLocationId=${savedLocationId}`)).json() as {
+    totalCatches: number;
+  };
+  assert.equal(anglerAndSpotSummary.totalCatches, 0);
 
   const fullSummary = await (await request(`/stats/summary?anglerUserId=${encodeURIComponent(userId)}`)).json() as {
     totalCatches: number;
