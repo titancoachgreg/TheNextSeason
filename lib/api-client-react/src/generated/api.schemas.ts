@@ -5,6 +5,40 @@
  * Private fishing logbook API for Smith Mountain Lake groups
  * OpenAPI spec version: 0.1.0
  */
+export type GroupInvitationRole = typeof GroupInvitationRole[keyof typeof GroupInvitationRole];
+
+
+export const GroupInvitationRole = {
+  member: 'member',
+  admin: 'admin',
+  owner: 'owner',
+} as const;
+
+export type GroupInvitationState = typeof GroupInvitationState[keyof typeof GroupInvitationState];
+
+
+export const GroupInvitationState = {
+  sent: 'sent',
+  expired: 'expired',
+  accepted: 'accepted',
+  revoked: 'revoked',
+} as const;
+
+export interface GroupInvitation {
+  id: string;
+  email: string;
+  role: GroupInvitationRole;
+  state: GroupInvitationState;
+  createdAt: string;
+  lastSentAt: string;
+  expiresAt: string;
+  /** @nullable */
+  acceptedAt: string | null;
+  /** @nullable */
+  revokedAt: string | null;
+  resendAvailableAt: string;
+}
+
 export interface GroupNameUpdate {
   groupId: string;
   /**
@@ -484,6 +518,20 @@ export const SendGroupInvitation201Role = {
 export type SendGroupInvitation201 = {
   email: string;
   role: SendGroupInvitation201Role;
+  expiresAt: string;
+};
+
+export type ResendGroupInvitation200Role = typeof ResendGroupInvitation200Role[keyof typeof ResendGroupInvitation200Role];
+
+
+export const ResendGroupInvitation200Role = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export type ResendGroupInvitation200 = {
+  email: string;
+  role: ResendGroupInvitation200Role;
   expiresAt: string;
 };
 

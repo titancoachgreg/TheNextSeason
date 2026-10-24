@@ -1,3 +1,4 @@
 - [React version changes in Vite](react-vite-react-version-cache.md) — align React and React DOM, then clear the artifact's Vite cache after version changes.
 - [Lake-neutral product direction](lake-neutral-product-direction.md) — brand the app as The Next Season Fishing; Smith Mountain Lake is the first/default lake.
 - [Group membership rules](group-membership-rules.md) — accounts can create a group and join others; only group admins invite new members or admins.
+- [Invitation delivery rules](invitation-delivery-rules.md) — deliberate link replacement, failed-attempt throttling, and provider-failure guarantees.

@@ -1,7 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
-import { and, asc, count, eq, gte } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, asc, eq } from "drizzle-orm";
 import { Router, type IRouter } from "express";
-import { ReplitConnectors } from "@replit/connectors-sdk";
+import groupInvitationsRouter from "./groupInvitations";
 import {
   CreateGroupBody,
   CreateGroupResponse,
@@ -28,12 +28,11 @@ import {
 } from "@workspace/db";
 import { ensureFishingUser, findUserGroup, getSignedInUserId } from "../lib/fishingContext";
 import { canRemoveGroupMember } from "../lib/memberPermissions";
-import { createGroupInvitationMessage } from "../lib/groupInvitationEmail";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 router.use(requireAuth);
-const connectors = new ReplitConnectors();
+router.use(groupInvitationsRouter);
 
 const defaultSpecies = [
   ["Largemouth bass", "largemouth-bass"],
@@ -293,109 +292,6 @@ router.get("/groups/current", async (req, res): Promise<void> => {
       members,
     }),
   );
-});
-
-router.post("/groups/current/invitations", async (req, res): Promise<void> => {
-  const userId = getSignedInUserId(req);
-  const context = userId ? await findUserGroup(userId, req.get("x-fishing-group-id")) : null;
-  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
-  const role = req.body?.role === "admin" ? "admin" : req.body?.role === "member" ? "member" : null;
-  if (!userId || !context) {
-    res.status(404).json({ error: "Select a group you belong to" });
-    return;
-  }
-  if (!["owner", "admin"].includes(context.membership.role)) {
-    res.status(403).json({ error: "Only group admins can invite people" });
-    return;
-  }
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !role) {
-    res.status(400).json({ error: "Enter a valid email and choose a group role" });
-    return;
-  }
-  const [recentInvites] = await db.select({ total: count() }).from(fishingGroupInvitationsTable)
-    .where(and(eq(fishingGroupInvitationsTable.groupId, context.group.id), gte(fishingGroupInvitationsTable.createdAt, new Date(Date.now() - 60 * 60 * 1000))));
-  if (recentInvites.total >= 30) {
-    res.status(429).json({ error: "This group has sent 30 invitations in the last hour. Please try again later." });
-    return;
-  }
-  const [alreadyMember] = await db.select({ id: fishingGroupMembersTable.id })
-    .from(fishingGroupMembersTable)
-    .innerJoin(fishingUsersTable, eq(fishingUsersTable.id, fishingGroupMembersTable.userId))
-    .where(and(eq(fishingGroupMembersTable.groupId, context.group.id), eq(fishingUsersTable.email, email)))
-    .limit(1);
-  if (alreadyMember) {
-    res.status(409).json({ error: "That person is already in this group" });
-    return;
-  }
-  const token = randomBytes(32).toString("base64url");
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const [invitation] = await db.insert(fishingGroupInvitationsTable).values({
-    groupId: context.group.id,
-    email,
-    role,
-    invitedByUserId: userId,
-    tokenHash,
-    expiresAt,
-  }).returning();
-  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const host = forwardedHost || req.get("host");
-  if (!host) {
-    await db.delete(fishingGroupInvitationsTable).where(eq(fishingGroupInvitationsTable.id, invitation.id));
-    res.status(500).json({ error: "Could not create an invitation link" });
-    return;
-  }
-  const inviteUrl = `https://${host}/group/accept?token=${encodeURIComponent(token)}`;
-  const raw = createGroupInvitationMessage({ to: email, groupName: context.group.name, role, inviteUrl, expiresAt });
-  try {
-    const response = await connectors.proxy("google-mail", "/gmail/v1/users/me/messages/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ raw }),
-    });
-    if (!response.ok) throw new Error(`Gmail send failed (${response.status})`);
-  } catch (error) {
-    await db.delete(fishingGroupInvitationsTable).where(eq(fishingGroupInvitationsTable.id, invitation.id));
-    req.log?.error({ error }, "Could not send group invitation");
-    res.status(502).json({ error: "The invitation email could not be sent. Check the connected Gmail account and permissions." });
-    return;
-  }
-  res.status(201).json({ email, role, expiresAt });
-});
-
-router.post("/groups/invitations/accept", async (req, res): Promise<void> => {
-  const user = await ensureFishingUser(req);
-  const userId = getSignedInUserId(req);
-  const token = typeof req.body?.token === "string" ? req.body.token : "";
-  if (!user || !userId) {
-    res.status(401).json({ error: "Sign in to accept this invitation" });
-    return;
-  }
-  if (!token || token.length > 200) {
-    res.status(400).json({ error: "Invitation link is invalid" });
-    return;
-  }
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  const [invitation] = await db.select().from(fishingGroupInvitationsTable)
-    .where(eq(fishingGroupInvitationsTable.tokenHash, tokenHash)).limit(1);
-  if (!invitation || invitation.acceptedAt || invitation.expiresAt <= new Date()) {
-    res.status(410).json({ error: "This invitation has expired or was already used" });
-    return;
-  }
-  if (user.email.trim().toLowerCase() !== invitation.email) {
-    res.status(403).json({ error: "Sign in with the email address that received the invitation" });
-    return;
-  }
-  await db.transaction(async (tx) => {
-    await tx.insert(fishingGroupMembersTable).values({
-      groupId: invitation.groupId,
-      userId,
-      role: invitation.role,
-    }).onConflictDoNothing();
-    await tx.update(fishingGroupInvitationsTable).set({ acceptedAt: new Date() })
-      .where(eq(fishingGroupInvitationsTable.id, invitation.id));
-  });
-  res.json({ groupId: invitation.groupId });
 });
 
 router.patch("/groups/current/members/:memberId/role", async (req, res): Promise<void> => {

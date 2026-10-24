@@ -43,6 +43,8 @@ Members can create or join a group, place catch locations on the lake map, recor
 
 ## Gotchas
 
+- Invitation email URLs never use request headers. The server uses `PUBLIC_WEB_ORIGIN` if configured; otherwise production uses the verified canonical `https://the-next-season.replit.app`, and development uses the platform-managed preview domain. Update the canonical configuration if the published domain changes.
+
 - The public `/` route is available without login. Catch and group endpoints require an active Clerk session.
 - `GET /api/groups/current` and group catch/stat routes return 404 until the user creates or joins a group.
 - Group invite codes are case-insensitive. Rotating a code invalidates the previous one.

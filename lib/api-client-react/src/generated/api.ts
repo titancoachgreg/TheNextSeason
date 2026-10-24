@@ -39,6 +39,7 @@ import type {
   GroupDetail,
   GroupEmailInvitation,
   GroupInput,
+  GroupInvitation,
   GroupInvitationToken,
   GroupMemberRoleUpdate,
   GroupNameUpdate,
@@ -49,6 +50,7 @@ import type {
   MeResponse,
   NotFoundResponse,
   ProfileNameUpdate,
+  ResendGroupInvitation200,
   SavedLocation,
   SavedLocationInput,
   SavedLocationUpdate,
@@ -380,6 +382,107 @@ export const useUpdateMyProfile = <TError = ErrorType<BadRequestResponse | Unaut
       return useMutation(getUpdateMyProfileMutationOptions(options), queryClient);
     }
 
+export const getListGroupInvitationsUrl = () => {
+
+
+
+
+  return `/api/groups/current/invitations`
+}
+
+/**
+ * @summary List invitation history for the selected group as an admin
+ */
+export const listGroupInvitations = async ( options?: Parameters<typeof customFetch>[1]): Promise<GroupInvitation[]> => {
+
+  return customFetch<GroupInvitation[]>(getListGroupInvitationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGroupInvitationsQueryKey = () => {
+    return [
+    `/api/groups/current/invitations`
+    ] as const;
+    }
+
+
+export const getListGroupInvitationsQueryOptions = <TData = Awaited<ReturnType<typeof listGroupInvitations>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGroupInvitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGroupInvitationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGroupInvitations>>> = ({ signal }) => listGroupInvitations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGroupInvitations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListGroupInvitationsQueryResult = NonNullable<Awaited<ReturnType<typeof listGroupInvitations>>>
+export type ListGroupInvitationsQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+
+
+export function useListGroupInvitations<TData = Awaited<ReturnType<typeof listGroupInvitations>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGroupInvitations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGroupInvitations>>,
+          TError,
+          Awaited<ReturnType<typeof listGroupInvitations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGroupInvitations<TData = Awaited<ReturnType<typeof listGroupInvitations>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGroupInvitations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGroupInvitations>>,
+          TError,
+          Awaited<ReturnType<typeof listGroupInvitations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGroupInvitations<TData = Awaited<ReturnType<typeof listGroupInvitations>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGroupInvitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List invitation history for the selected group as an admin
+ */
+
+export function useListGroupInvitations<TData = Awaited<ReturnType<typeof listGroupInvitations>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGroupInvitations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListGroupInvitationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getSendGroupInvitationUrl = () => {
 
 
@@ -422,7 +525,7 @@ return customFetch<SendGroupInvitation201>(getSendGroupInvitationUrl(),
 
 export const getSendGroupInvitationMutationKey = () => ['sendGroupInvitation'] as const;
 
-export const getSendGroupInvitationMutationOptions = <TError = ErrorType<BadRequestResponse | ForbiddenResponse>,
+export const getSendGroupInvitationMutationOptions = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendGroupInvitation>>, TError,SendGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof sendGroupInvitation>>, TError,SendGroupInvitationMutationVariables, TContext> => {
 
@@ -451,13 +554,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SendGroupInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof sendGroupInvitation>>>
     export type SendGroupInvitationMutationBody = BodyType<GroupEmailInvitation>
-    export type SendGroupInvitationMutationError = ErrorType<BadRequestResponse | ForbiddenResponse>
+    export type SendGroupInvitationMutationError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>
     export type SendGroupInvitationMutationVariables = {data: BodyType<GroupEmailInvitation>}
 
     /**
  * @summary Email an invitation as a group admin
  */
-export const useSendGroupInvitation = <TError = ErrorType<BadRequestResponse | ForbiddenResponse>,
+export const useSendGroupInvitation = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendGroupInvitation>>, TError,SendGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof sendGroupInvitation>>,
@@ -466,6 +569,154 @@ export const useSendGroupInvitation = <TError = ErrorType<BadRequestResponse | F
         TContext
       > => {
       return useMutation(getSendGroupInvitationMutationOptions(options), queryClient);
+    }
+
+export const getResendGroupInvitationUrl = (invitationId: string,) => {
+
+
+
+
+  return `/api/groups/current/invitations/${invitationId}/resend`
+}
+
+/**
+ * @summary Resend an unaccepted, unrevoked invitation with a new token and seven-day expiry
+ */
+export const resendGroupInvitation = async (invitationId: string, options?: Parameters<typeof customFetch>[1]): Promise<ResendGroupInvitation200> => {
+
+  return customFetch<ResendGroupInvitation200>(getResendGroupInvitationUrl(invitationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResendGroupInvitationMutationKey = () => ['resendGroupInvitation'] as const;
+
+export const getResendGroupInvitationMutationOptions = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendGroupInvitation>>, TError,ResendGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendGroupInvitation>>, TError,ResendGroupInvitationMutationVariables, TContext> => {
+
+const mutationKey = getResendGroupInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendGroupInvitation>>, ResendGroupInvitationMutationVariables> = (props) => {
+          const {invitationId} = props ?? {};
+
+          return  resendGroupInvitation(invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendGroupInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof resendGroupInvitation>>>
+
+    export type ResendGroupInvitationMutationError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>
+    export type ResendGroupInvitationMutationVariables = {invitationId: string}
+
+    /**
+ * @summary Resend an unaccepted, unrevoked invitation with a new token and seven-day expiry
+ */
+export const useResendGroupInvitation = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendGroupInvitation>>, TError,ResendGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendGroupInvitation>>,
+        TError,
+        ResendGroupInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendGroupInvitationMutationOptions(options), queryClient);
+    }
+
+export const getRevokeGroupInvitationUrl = (invitationId: string,) => {
+
+
+
+
+  return `/api/groups/current/invitations/${invitationId}`
+}
+
+/**
+ * @summary Revoke an invitation before acceptance
+ */
+export const revokeGroupInvitation = async (invitationId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRevokeGroupInvitationUrl(invitationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeGroupInvitationMutationKey = () => ['revokeGroupInvitation'] as const;
+
+export const getRevokeGroupInvitationMutationOptions = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeGroupInvitation>>, TError,RevokeGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeGroupInvitation>>, TError,RevokeGroupInvitationMutationVariables, TContext> => {
+
+const mutationKey = getRevokeGroupInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeGroupInvitation>>, RevokeGroupInvitationMutationVariables> = (props) => {
+          const {invitationId} = props ?? {};
+
+          return  revokeGroupInvitation(invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeGroupInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof revokeGroupInvitation>>>
+
+    export type RevokeGroupInvitationMutationError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>
+    export type RevokeGroupInvitationMutationVariables = {invitationId: string}
+
+    /**
+ * @summary Revoke an invitation before acceptance
+ */
+export const useRevokeGroupInvitation = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeGroupInvitation>>, TError,RevokeGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeGroupInvitation>>,
+        TError,
+        RevokeGroupInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeGroupInvitationMutationOptions(options), queryClient);
     }
 
 export const getAcceptGroupInvitationUrl = () => {
@@ -510,7 +761,7 @@ return customFetch<AcceptGroupInvitation200>(getAcceptGroupInvitationUrl(),
 
 export const getAcceptGroupInvitationMutationKey = () => ['acceptGroupInvitation'] as const;
 
-export const getAcceptGroupInvitationMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+export const getAcceptGroupInvitationMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptGroupInvitation>>, TError,AcceptGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof acceptGroupInvitation>>, TError,AcceptGroupInvitationMutationVariables, TContext> => {
 
@@ -539,13 +790,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type AcceptGroupInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof acceptGroupInvitation>>>
     export type AcceptGroupInvitationMutationBody = BodyType<GroupInvitationToken>
-    export type AcceptGroupInvitationMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+    export type AcceptGroupInvitationMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | void>
     export type AcceptGroupInvitationMutationVariables = {data: BodyType<GroupInvitationToken>}
 
     /**
  * @summary Accept an unexpired email invitation with the invited account
  */
-export const useAcceptGroupInvitation = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+export const useAcceptGroupInvitation = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptGroupInvitation>>, TError,AcceptGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof acceptGroupInvitation>>,

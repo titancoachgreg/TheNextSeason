@@ -3,6 +3,16 @@
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
 
+.invitation-list { list-style:none;padding:0;margin:20px 0 0; }
+.invitation-list li { padding:18px 0;border-top:1px solid #d7dfd7; }
+.invitation-summary { display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+.invitation-summary strong { overflow-wrap:anywhere;min-width:0; }
+.invitation-state { font-size:12px;font-weight:700;color:#176b70; }
+.invitation-history p { font-size:12px;line-height:1.7; }
+.invitation-actions { display:flex;gap:12px;align-items:center;flex-wrap:wrap; }
+.invitation-actions .account-link { margin:0; }
+.invitation-actions button:disabled { cursor:not-allowed;opacity:.6; }
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

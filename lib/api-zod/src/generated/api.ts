@@ -53,6 +53,24 @@ export const UpdateMyProfileResponse = zod.object({
 
 
 /**
+ * @summary List invitation history for the selected group as an admin
+ */
+export const ListGroupInvitationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "role": zod.enum(['member', 'admin', 'owner']),
+  "state": zod.enum(['sent', 'expired', 'accepted', 'revoked']),
+  "createdAt": zod.coerce.date(),
+  "lastSentAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "acceptedAt": zod.coerce.date().nullable(),
+  "revokedAt": zod.coerce.date().nullable(),
+  "resendAvailableAt": zod.coerce.date()
+})
+export const ListGroupInvitationsResponse = zod.array(ListGroupInvitationsResponseItem)
+
+
+/**
  * @summary Email an invitation as a group admin
  */
 export const sendGroupInvitationBodyEmailMax = 254;
@@ -69,6 +87,30 @@ export const SendGroupInvitationResponse = zod.object({
   "role": zod.enum(['member', 'admin']),
   "expiresAt": zod.coerce.date()
 })
+
+
+/**
+ * @summary Resend an unaccepted, unrevoked invitation with a new token and seven-day expiry
+ */
+export const ResendGroupInvitationParams = zod.object({
+  "invitationId": zod.coerce.string().uuid()
+})
+
+export const ResendGroupInvitationResponse = zod.object({
+  "email": zod.string(),
+  "role": zod.enum(['member', 'admin']),
+  "expiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Revoke an invitation before acceptance
+ */
+export const RevokeGroupInvitationParams = zod.object({
+  "invitationId": zod.coerce.string().uuid()
+})
+
+export const RevokeGroupInvitationResponse = zod.void()
 
 
 /**

@@ -66,6 +66,22 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
   /groups/current/invitations:
+    get:
+      operationId: listGroupInvitations
+      tags: [fishing]
+      summary: List invitation history for the selected group as an admin
+      responses:
+        "200":
+          description: Invitation history without secret tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/GroupInvitation" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       operationId: sendGroupInvitation
       tags: [fishing]
@@ -92,6 +108,67 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Recipient is already a member or has an outstanding invitation
+        "429":
+          description: One email per recipient per minute and 30 emails per group per hour, including resends
+        "502":
+          description: Email could not be sent
+        "503":
+          description: Trusted public web origin is not configured correctly
+  /groups/current/invitations/{invitationId}/resend:
+    post:
+      operationId: resendGroupInvitation
+      tags: [fishing]
+      summary: Resend an unaccepted, unrevoked invitation with a new token and seven-day expiry
+      parameters:
+        - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Invitation resent; previous link no longer works
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email, role, expiresAt]
+                properties:
+                  email: { type: string }
+                  role: { type: string, enum: [member, admin] }
+                  expiresAt: { type: string, format: date-time }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Invitation is accepted or revoked, or recipient is already a member
+        "429":
+          description: Email throttle reached
+        "502":
+          description: Email could not be sent; prior invitation unchanged
+        "503":
+          description: Trusted public web origin is not configured correctly
+  /groups/current/invitations/{invitationId}:
+    delete:
+      operationId: revokeGroupInvitation
+      tags: [fishing]
+      summary: Revoke an invitation before acceptance
+      parameters:
+        - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Revoked; link can no longer join the group
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Invitation already accepted
   /groups/invitations/accept:
     post:
       operationId: acceptGroupInvitation
@@ -117,6 +194,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "410":
+          description: Expired, revoked, replaced, or already accepted invitation
   /groups/current/members/{memberId}/role:
     patch:
       operationId: updateGroupMemberRole
@@ -570,6 +651,20 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
 components:
   schemas:
+    GroupInvitation:
+      type: object
+      required: [id, email, role, state, createdAt, lastSentAt, expiresAt, acceptedAt, revokedAt, resendAvailableAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        role: { type: string, enum: [member, admin, owner] }
+        state: { type: string, enum: [sent, expired, accepted, revoked] }
+        createdAt: { type: string, format: date-time }
+        lastSentAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        acceptedAt: { type: [string, "null"], format: date-time }
+        revokedAt: { type: [string, "null"], format: date-time }
+        resendAvailableAt: { type: string, format: date-time }
     GroupNameUpdate:
       type: object
       required: [groupId, name]
