@@ -21,10 +21,12 @@ export async function lockPhoto(tx: Transaction, path: string): Promise<void> {
 }
 
 // Only call for paths read from the affected catch rows, or a verified own upload.
-export async function queuePhotoCleanup(tx: Transaction, groupId: string, paths: (string | null)[]): Promise<void> {
+export async function queuePhotoCleanup(tx: Transaction, groupId: string, paths: (string | null)[], requestedAt?: Date): Promise<void> {
   const eligible = [...new Set(paths.filter((path): path is string =>
     path !== null && (isGroupPhoto(path, groupId) || isLegacyPhoto(path))))];
-  if (eligible.length) await tx.insert(jobs).values(eligible.map(objectPath => ({ groupId, objectPath }))).onConflictDoNothing();
+  if (eligible.length) await tx.insert(jobs).values(eligible.map(objectPath => ({
+    groupId, objectPath, ...(requestedAt ? { requestedAt } : {}),
+  }))).onConflictDoNothing();
 }
 
 export async function queueGroupPhotoCleanup(tx: Transaction, groupId: string): Promise<void> {
@@ -47,6 +49,11 @@ export async function preparePhotoAttachment(tx: Transaction, path: string | nul
   catch (error) {
     if (isMissing(error)) throw new PhotoUnavailableError("Photo no longer exists. Upload it again.");
     throw error;
+  }
+  // Uploads are queued for expiry when their signed URL is issued. Once this
+  // transaction attaches one, stop treating it as an abandoned upload.
+  if (isGroupPhoto(path, groupId)) {
+    await tx.delete(jobs).where(and(eq(jobs.groupId, groupId), eq(jobs.objectPath, path)));
   }
 }
 
@@ -78,7 +85,7 @@ export async function processPhotoCleanups(onlyGroupId?: string): Promise<void> 
       let complete = false;
       try {
         if (job.objectPath === "") {
-          await queuePhotoCleanup(tx, job.groupId, await listGroupUploads(job.groupId));
+          await queuePhotoCleanup(tx, job.groupId, await listGroupUploads(job.groupId), job.requestedAt);
           complete = Date.now() >= job.requestedAt.getTime() + SETTLE_MS;
         } else if (!isGroupPhoto(job.objectPath, job.groupId) && !isLegacyPhoto(job.objectPath)) {
           // Defense in depth: a bad queued path must never reach storage.
@@ -87,10 +94,13 @@ export async function processPhotoCleanups(onlyGroupId?: string): Promise<void> 
         } else {
           const [reference] = await tx.select({ id: catches.id }).from(catches).where(eq(catches.photoPath, job.objectPath)).limit(1);
           if (!reference) {
-            try { await storage.deleteObjectEntityFile(job.objectPath); }
-            catch (error) { if (!isMissing(error)) throw error; }
-            // Recheck after existing signed PUT URLs have expired (they can recreate bytes).
-            complete = Date.now() >= job.requestedAt.getTime() + SETTLE_MS;
+            // Wait until every signed PUT issued for this path has expired
+            // before deleting, so a valid upload is never removed mid-flight.
+            if (Date.now() >= job.requestedAt.getTime() + SETTLE_MS) {
+              try { await storage.deleteObjectEntityFile(job.objectPath); }
+              catch (error) { if (!isMissing(error)) throw error; }
+              complete = true;
+            }
           }
           // Shared paths stay queued, even if their surviving reference is in another group.
         }

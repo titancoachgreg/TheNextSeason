@@ -29,6 +29,7 @@ router.post("/storage/uploads/request-url", async (req, res): Promise<void> => {
     const { name, size, contentType } = parsed.data;
     const uploadURL = await objectStorage.getObjectEntityUploadURL(context.group.id, userId);
     const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
+    await db.transaction(tx => queuePhotoCleanup(tx, context.group.id, [objectPath]));
     res.json(
       RequestUploadUrlResponse.parse({
         uploadURL,

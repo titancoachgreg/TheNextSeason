@@ -3,11 +3,11 @@ name: Photo cleanup safety
 description: Why photo cleanup must outlive deletion and tolerate late signed uploads and cross-group references.
 ---
 
-Deleting bytes once is not sufficient while an issued signed PUT URL is still valid: the client can recreate those bytes after deletion. Keep cleanup work durable until uploads have had time to settle, including a final deleted-group prefix scan.
+Deleting bytes before an issued signed PUT URL expires can remove an upload that is still in flight; deleting only once after expiry can also miss late bytes if cleanup does not retry. Track each issued path durably, wait beyond the signed PUT lifetime before removing it, and keep a final deleted-group prefix scan.
 
 **Why:** Upload authorization is issued before the upload completes and cannot be revoked by deleting the catch or group database rows.
 
-**How to apply:** When changing upload expiry or cleanup scheduling, keep the settlement window longer than the signed URL lifetime. Photo attachment must serialize with cleanup and check object existence, so stale paths cannot silently become broken catch photos.
+**How to apply:** When changing upload expiry or cleanup scheduling, keep the settlement window longer than the signed URL lifetime and do not delete tracked unattached uploads during that window. Clear the expiry job transactionally when the path is attached. Photo attachment must serialize with cleanup and check object existence, so stale paths cannot silently become broken catch photos.
 
 For ordinary catch/group cleanup, preserve any surviving catch reference, even if historical data puts that reference in another group. Account deletion has a separate, user-requested policy for deleting the account owner's bytes.
 

@@ -53,6 +53,8 @@ async function upload(groupId: string): Promise<string> {
 before(async () => {
   if (!live) {
     mock.method(ObjectStorageService.prototype, "getPrivateObjectDir", () => "/synthetic-bucket/private");
+    mock.method(ObjectStorageService.prototype, "getObjectEntityUploadURL", async (groupId: string, userId: string) =>
+      `https://storage.googleapis.com/synthetic-bucket/private/uploads/${groupId}/${userId}/${randomUUID()}`);
     mock.method(ObjectStorageService.prototype, "getObjectEntityFile", async (path: string) => {
       if (!objects.has(path)) throw new ObjectNotFoundError();
       return {};
@@ -127,6 +129,31 @@ function request(path: string, method: string, body?: object, actor: string | nu
     body: body ? JSON.stringify(body) : undefined,
   });
 }
+async function requestUpload(groupId = group): Promise<string> {
+  const response = await fetch(`${base}/storage/uploads/request-url`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-fishing-group-id": groupId,
+      "x-test-user": user,
+    },
+    body: JSON.stringify({ name: "synthetic.png", size: 68, contentType: "image/png" }),
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json() as { uploadURL: string; objectPath: string };
+  if (live) {
+    const uploaded = await fetch(result.uploadURL, {
+      method: "PUT",
+      headers: { "Content-Type": "image/png" },
+      body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6l1sAAAAASUVORK5CYII=", "base64"),
+    });
+    assert.equal(uploaded.ok, true, `Synthetic upload returned ${uploaded.status}`);
+  } else {
+    objects.add(result.objectPath);
+  }
+  paths.push(result.objectPath);
+  return result.objectPath;
+}
 async function due(settled = true) {
   await db.update(jobs).set({
     nextAttemptAt: new Date(0), ...(settled ? { requestedAt: new Date(Date.now() - 17 * 60_000) } : {}),
@@ -136,6 +163,31 @@ async function exists(path: string): Promise<boolean> {
   try { await storage.getObjectEntityFile(path); return true; }
   catch (error) { if (error instanceof ObjectNotFoundError) return false; throw error; }
 }
+
+test("issued uploads are tracked, wait for signed PUT expiry, and stop cleanup when attached", async () => {
+  const orphan = await requestUpload();
+  let [job] = await db.select().from(jobs).where(and(eq(jobs.groupId, group), eq(jobs.objectPath, orphan)));
+  assert.ok(job, "URL issuance must create a durable cleanup record");
+  await db.update(jobs).set({ nextAttemptAt: new Date(0) }).where(eq(jobs.id, job.id));
+  await processPhotoCleanups(group);
+  assert.equal(await exists(orphan), true, "an upload must not be deleted while its signed PUT can still be used");
+
+  await db.update(jobs).set({
+    requestedAt: new Date(Date.now() - 17 * 60_000),
+    nextAttemptAt: new Date(0),
+  }).where(eq(jobs.id, job.id));
+  await processPhotoCleanups(group);
+  assert.equal(await exists(orphan), false);
+  assert.equal((await db.select().from(jobs).where(eq(jobs.id, job.id))).length, 0);
+
+  const attached = await requestUpload();
+  const targetCatch = catchIds[4];
+  assert.equal((await request(`/catches/${targetCatch}`, "PATCH", { photoPath: attached })).status, 200);
+  assert.equal((await db.select().from(jobs).where(and(eq(jobs.groupId, group), eq(jobs.objectPath, attached)))).length, 0);
+  await db.update(catches).set({ photoPath: paths[2] }).where(eq(catches.id, targetCatch));
+  assert.equal(await exists(attached), true);
+  if (!live) objects.delete(attached);
+});
 
 test("rejects unsafe and cross-group photo attachments", async () => {
   assert.equal(isGroupPhoto(`${paths[0]}/../extra`, group), false);
@@ -208,6 +260,7 @@ test("a concurrent attachment holds the photo lock until its catch reference com
   await Promise.all([attachment, cleanup]);
   assert.equal(await exists(path), true);
   await db.update(catches).set({ photoPath: null }).where(eq(catches.id, catchIds[3]));
+  await db.transaction(tx => queuePhotoCleanup(tx, group, [path]));
   await due();
   await processPhotoCleanups(group);
   assert.equal(await exists(path), false);
