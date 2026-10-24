@@ -28,6 +28,8 @@ export interface CatchInput {
      * @nullable
      */
   longitude?: number | null;
+  /** @nullable */
+  savedLocationId?: string | null;
   /**
      * @minimum 0
      * @maximum 2000

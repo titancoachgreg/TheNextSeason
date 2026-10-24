@@ -1170,6 +1170,8 @@ components:
         caughtAt: { type: string, format: date-time }
         latitude: { type: ["number", "null"] }
         longitude: { type: ["number", "null"] }
+        savedLocationId: { type: ["string", "null"], format: uuid }
+        savedLocationName: { type: ["string", "null"] }
         weightLb: { type: ["number", "null"] }
         lengthIn: { type: ["number", "null"] }
         girthIn: { type: ["number", "null"] }
@@ -1210,6 +1212,7 @@ components:
         caughtAt: { type: string, format: date-time }
         latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
         longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        savedLocationId: { type: ["string", "null"], format: uuid }
         weightLb: { type: ["number", "null"], minimum: 0, maximum: 2000 }
         lengthIn: { type: ["number", "null"], minimum: 0, maximum: 1000 }
         girthIn: { type: ["number", "null"], minimum: 0, maximum: 1000 }
@@ -1228,6 +1231,7 @@ components:
         caughtAt: { type: string, format: date-time }
         latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
         longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        savedLocationId: { type: ["string", "null"], format: uuid }
         weightLb: { type: ["number", "null"], minimum: 0, maximum: 2000 }
         lengthIn: { type: ["number", "null"], minimum: 0, maximum: 1000 }
         girthIn: { type: ["number", "null"], minimum: 0, maximum: 1000 }

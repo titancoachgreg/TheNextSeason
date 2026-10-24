@@ -20,6 +20,7 @@ import {
   fishSpeciesTable,
   fishingCatchesTable,
   fishingGroupMembersTable,
+  fishingSavedLocationsTable,
   fishingUsersTable,
 } from "@workspace/db";
 import { getCatchForGroup } from "../lib/catchData";
@@ -74,6 +75,8 @@ router.get("/catches", async (req, res): Promise<void> => {
       caughtAt: fishingCatchesTable.caughtAt,
       latitude: fishingCatchesTable.latitude,
       longitude: fishingCatchesTable.longitude,
+      savedLocationId: fishingCatchesTable.savedLocationId,
+      savedLocationName: fishingSavedLocationsTable.name,
       weightGrams: fishingCatchesTable.weightGrams,
       lengthMm: fishingCatchesTable.lengthMm,
       girthMm: fishingCatchesTable.girthMm,
@@ -88,6 +91,7 @@ router.get("/catches", async (req, res): Promise<void> => {
     .from(fishingCatchesTable)
     .innerJoin(fishSpeciesTable, eq(fishSpeciesTable.id, fishingCatchesTable.speciesId))
     .innerJoin(fishingUsersTable, eq(fishingUsersTable.id, fishingCatchesTable.anglerUserId))
+    .leftJoin(fishingSavedLocationsTable, eq(fishingSavedLocationsTable.id, fishingCatchesTable.savedLocationId))
     .where(where)
     .orderBy(desc(fishingCatchesTable.caughtAt))
     .limit(params.data.limit ?? 100)
@@ -106,6 +110,8 @@ router.get("/catches", async (req, res): Promise<void> => {
         caughtAt: row.caughtAt,
         latitude: row.latitude,
         longitude: row.longitude,
+        savedLocationId: row.savedLocationId,
+        savedLocationName: row.savedLocationName,
         weightLb: gramsToPounds(row.weightGrams),
         lengthIn: millimetersToInches(row.lengthMm),
         girthIn: millimetersToInches(row.girthMm),
@@ -161,6 +167,10 @@ router.post("/catches", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Angler must be a member of this group" });
     return;
   }
+  if (body.savedLocationId && !(await isSavedLocationInGroup(context.group.id, body.savedLocationId))) {
+    res.status(400).json({ error: "Saved spot must belong to this group" });
+    return;
+  }
 
   let saved: { id: string } | undefined;
   try {
@@ -176,6 +186,7 @@ router.post("/catches", async (req, res): Promise<void> => {
       caughtAt: toDate(body.caughtAt),
       latitude: body.latitude ?? null,
       longitude: body.longitude ?? null,
+      savedLocationId: body.savedLocationId ?? null,
       weightGrams: poundsToGrams(body.weightLb),
       lengthMm: inchesToMillimeters(body.lengthIn),
       girthMm: inchesToMillimeters(body.girthIn),
@@ -266,6 +277,7 @@ router.post("/catches/:catchId/split", async (req, res): Promise<void> => {
       quantity: 1,
       anglerUserId: batch.anglerUserId,
       tripId: batch.tripId,
+      savedLocationId: batch.savedLocationId,
       caughtAt: batch.caughtAt,
       latitude: batch.latitude,
       longitude: batch.longitude,
@@ -380,6 +392,10 @@ router.patch("/catches/:catchId", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Photo path is invalid" });
     return;
   }
+  if (body.savedLocationId && !(await isSavedLocationInGroup(context.group.id, body.savedLocationId))) {
+    res.status(400).json({ error: "Saved spot must belong to this group" });
+    return;
+  }
 
   const update: Partial<typeof fishingCatchesTable.$inferInsert> = {
     updatedAt: new Date(),
@@ -391,6 +407,11 @@ router.patch("/catches/:catchId", async (req, res): Promise<void> => {
   if (hasField(body, "latitude") || hasField(body, "longitude")) {
     update.latitude = latitude;
     update.longitude = longitude;
+  }
+  if (hasField(body, "savedLocationId") && body.savedLocationId !== undefined) {
+    update.savedLocationId = body.savedLocationId;
+  } else if (hasField(body, "latitude") || hasField(body, "longitude")) {
+    update.savedLocationId = null;
   }
   if (hasField(body, "weightLb") && body.weightLb !== undefined) update.weightGrams = poundsToGrams(body.weightLb);
   if (hasField(body, "lengthIn") && body.lengthIn !== undefined) update.lengthMm = inchesToMillimeters(body.lengthIn);
@@ -487,6 +508,18 @@ function toDate(value: string | Date): Date {
 
 function hasField<K extends string>(value: object, key: K): boolean {
   return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+async function isSavedLocationInGroup(groupId: string, locationId: string): Promise<boolean> {
+  const [location] = await db
+    .select({ id: fishingSavedLocationsTable.id })
+    .from(fishingSavedLocationsTable)
+    .where(and(
+      eq(fishingSavedLocationsTable.id, locationId),
+      eq(fishingSavedLocationsTable.groupId, groupId),
+    ))
+    .limit(1);
+  return !!location;
 }
 
 export default router;

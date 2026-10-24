@@ -25,6 +25,10 @@ export interface Catch {
   /** @nullable */
   longitude: number | null;
   /** @nullable */
+  savedLocationId?: string | null;
+  /** @nullable */
+  savedLocationName?: string | null;
+  /** @nullable */
   weightLb: number | null;
   /** @nullable */
   lengthIn: number | null;

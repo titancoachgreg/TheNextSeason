@@ -34,9 +34,11 @@ router.get("/groups/current/backup", async (req, res): Promise<void> => {
       record: fishingCatchesTable,
       speciesName: fishSpeciesTable.name,
       anglerName: fishingUsersTable.displayName,
+      savedLocationName: fishingSavedLocationsTable.name,
     }).from(fishingCatchesTable)
       .innerJoin(fishSpeciesTable, eq(fishSpeciesTable.id, fishingCatchesTable.speciesId))
       .innerJoin(fishingUsersTable, eq(fishingUsersTable.id, fishingCatchesTable.anglerUserId))
+      .leftJoin(fishingSavedLocationsTable, eq(fishingSavedLocationsTable.id, fishingCatchesTable.savedLocationId))
       .where(eq(fishingCatchesTable.groupId, groupId))
       .orderBy(asc(fishingCatchesTable.caughtAt), asc(fishingCatchesTable.id));
     const savedLocations = await tx.select().from(fishingSavedLocationsTable)
@@ -48,8 +50,8 @@ router.get("/groups/current/backup", async (req, res): Promise<void> => {
         schemaVersion: 1,
         exportedAt: new Date(),
         group: { id: group.id, name: group.name, createdAt: group.createdAt },
-        catches: catches.map(({ record, speciesName, anglerName }) => ({
-          ...toCatchResponse({ ...record, speciesName, anglerName }),
+        catches: catches.map(({ record, speciesName, anglerName, savedLocationName }) => ({
+          ...toCatchResponse({ ...record, speciesName, anglerName, savedLocationName }),
           groupId: record.groupId,
           tripId: record.tripId,
           weightGrams: record.weightGrams,

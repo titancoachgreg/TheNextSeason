@@ -1,7 +1,7 @@
 .saved-spot-fish-summary {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 8px;
   margin-top: 7px;
   padding-top: 7px;
   border-top: 1px solid #e2e8df;
@@ -9,7 +9,18 @@
   font-size: 11px;
 }
 
-.saved-spot-fish-summary > strong {
+.saved-spot-fish-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.saved-spot-fish-group + .saved-spot-fish-group {
+  padding-top: 7px;
+  border-top: 1px solid #e2e8df;
+}
+
+.saved-spot-fish-group > strong {
   color: #264c50;
   font-size: 10px;
   font-weight: 800;

@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, fishingCatchesTable, fishingGroupMembersTable, fishingGroupsTable, fishingUsersTable, fishSpeciesTable } from "@workspace/db";
+import { db, fishingCatchesTable, fishingGroupMembersTable, fishingGroupsTable, fishingUsersTable, fishSpeciesTable, fishingSavedLocationsTable } from "@workspace/db";
 import { gramsToPounds, millimetersToInches } from "./measurements";
 
 export async function getCatchForGroup(groupId: string, catchId: string) {
@@ -15,6 +15,8 @@ export async function getCatchForGroup(groupId: string, catchId: string) {
       caughtAt: fishingCatchesTable.caughtAt,
       latitude: fishingCatchesTable.latitude,
       longitude: fishingCatchesTable.longitude,
+      savedLocationId: fishingCatchesTable.savedLocationId,
+      savedLocationName: fishingSavedLocationsTable.name,
       weightGrams: fishingCatchesTable.weightGrams,
       lengthMm: fishingCatchesTable.lengthMm,
       girthMm: fishingCatchesTable.girthMm,
@@ -29,6 +31,7 @@ export async function getCatchForGroup(groupId: string, catchId: string) {
     .from(fishingCatchesTable)
     .innerJoin(fishSpeciesTable, eq(fishSpeciesTable.id, fishingCatchesTable.speciesId))
     .innerJoin(fishingUsersTable, eq(fishingUsersTable.id, fishingCatchesTable.anglerUserId))
+    .leftJoin(fishingSavedLocationsTable, eq(fishingSavedLocationsTable.id, fishingCatchesTable.savedLocationId))
     .where(and(eq(fishingCatchesTable.groupId, groupId), eq(fishingCatchesTable.id, catchId)))
     .limit(1);
 
@@ -59,6 +62,8 @@ export function toCatchResponse(row: {
   caughtAt: Date;
   latitude: number | null;
   longitude: number | null;
+  savedLocationId: string | null;
+  savedLocationName: string | null;
   weightGrams: number | null;
   lengthMm: number | null;
   girthMm: number | null;
@@ -81,6 +86,8 @@ export function toCatchResponse(row: {
     caughtAt: row.caughtAt,
     latitude: row.latitude,
     longitude: row.longitude,
+    savedLocationId: row.savedLocationId,
+    savedLocationName: row.savedLocationName,
     weightLb: gramsToPounds(row.weightGrams),
     lengthIn: millimetersToInches(row.lengthMm),
     girthIn: millimetersToInches(row.girthMm),

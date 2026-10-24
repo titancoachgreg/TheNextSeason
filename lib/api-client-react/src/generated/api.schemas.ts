@@ -254,6 +254,10 @@ export interface Catch {
   /** @nullable */
   longitude: number | null;
   /** @nullable */
+  savedLocationId?: string | null;
+  /** @nullable */
+  savedLocationName?: string | null;
+  /** @nullable */
   weightLb: number | null;
   /** @nullable */
   lengthIn: number | null;
@@ -520,6 +524,8 @@ export interface CatchInput {
      * @nullable
      */
   longitude?: number | null;
+  /** @nullable */
+  savedLocationId?: string | null;
   /**
      * @minimum 0
      * @maximum 2000
@@ -584,6 +590,8 @@ export interface CatchUpdate {
      * @nullable
      */
   longitude?: number | null;
+  /** @nullable */
+  savedLocationId?: string | null;
   /**
      * @minimum 0
      * @maximum 2000
