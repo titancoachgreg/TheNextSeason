@@ -64,7 +64,7 @@ function Button({children,onClick,href,variant="solid",className="",disabled=fal
   const cls=`btn btn-${variant} ${className}`;
   return href ? <Link href={href} className={cls} data-testid="link-action">{children}</Link> : <button type={type} disabled={disabled} onClick={onClick} className={cls} data-testid="button-action">{children}</button>;
 }
-function Brand({inverse=false}:{inverse?:boolean}) { return <Link href="/" className={`brand ${inverse?"brand-inverse":""}`} data-testid="link-home"><span className="brand-mark"><Waves size={21}/></span><span>Fishing<span className="brand-sub">LOGBOOK</span></span></Link>; }
+function Brand({inverse=false}:{inverse?:boolean}) { return <Link href="/" className={`brand ${inverse?"brand-inverse":""}`} data-testid="link-home"><span className="brand-mark"><Waves size={21}/></span><span>The Next Season<span className="brand-sub">FISHING</span></span></Link>; }
 function Shell({children,title,eyebrow}:{children:ReactNode;title:string;eyebrow?:string}) {
   const [open,setOpen]=useState(false);
   const {signOut}=useClerk();
@@ -100,7 +100,7 @@ function Landing() {
   return <div className="landing">
     <header className="landing-nav"><Brand/><div className="landing-nav-right"><a href="#how-it-works">How it works</a><Link href="/sign-in" className="nav-signin" data-testid="link-sign-in">Sign in <ArrowRight size={15}/></Link></div></header>
     <section className="hero">
-      <div className="hero-copy"><div className="overline"><span className="live-dot"/> YOUR CREW. YOUR LAKE. YOUR LOGBOOK.</div><h1>Good days<br/>don't <em>disappear.</em></h1><p className="hero-intro">A shared fishing log for the people you fish with. Every catch, every cove, every story—right where it happened.</p><div className="hero-actions"><Link href="/sign-up" className="btn btn-solid btn-large" data-testid="link-get-started">Start your logbook <ArrowRight size={18}/></Link><Link href="/sign-in" className="text-link" data-testid="link-existing-user">Already have a logbook? Sign in</Link></div><div className="trust-line"><ShieldCheck size={16}/> Private to your group. Always.</div></div>
+      <div className="hero-copy"><div className="overline"><span className="live-dot"/> YOUR CREW. YOUR LAKE. YOUR NEXT SEASON.</div><h1>The next season<br/>starts <em>here.</em></h1><p className="hero-intro">A shared fishing log for the people you fish with. Every catch, every cove, every story—right where it happened.</p><div className="hero-actions"><Link href="/sign-up" className="btn btn-solid btn-large" data-testid="link-get-started">Start your next season <ArrowRight size={18}/></Link><Link href="/sign-in" className="text-link" data-testid="link-existing-user">Already have a logbook? Sign in</Link></div><div className="trust-line"><ShieldCheck size={16}/> Private to your group. Always.</div></div>
       <div className="hero-art" aria-label="Illustrated Smith Mountain Lake at sunrise"><div className="art-stamp">SML<br/><small>37°06′ N</small></div><div className="sun-disc"/><div className="mountain mountain-back"/><div className="mountain mountain-front"/><div className="water-lines"><i/><i/><i/><i/><i/></div><div className="art-boat"><span/></div><div className="art-caption"><span>SMITH MOUNTAIN LAKE</span><b>Virginia, USA</b></div></div>
     </section>
     <section className="landing-stats"><div><strong>One</strong><span>shared family log</span></div><div><strong>Every</strong><span>catch remembered</span></div><div><strong>Right here</strong><span>on Smith Mountain Lake</span></div><div className="stat-health"><span className={health.isError?"health-down":"health-up"}/>{health.isLoading?"Checking the water...":health.isError?"Service unavailable":"All systems ready"}</div></section>
@@ -274,7 +274,7 @@ function ProviderRoutes() {
   const [,setLocation]=useLocation();
   const routerPush=(to:string)=>setLocation(stripBase(to));
   const routerReplace=(to:string)=>setLocation(stripBase(to),{replace:true});
-  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={appearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{signIn:{start:{title:"Welcome back to the water",subtitle:"Sign in to your crew’s logbook"}},signUp:{start:{title:"Start your shared logbook",subtitle:"Bring your fishing crew together"}}}} routerPush={routerPush} routerReplace={routerReplace}><ClerkCacheInvalidator/><AppRoutes/></ClerkProvider>;
+  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={appearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{signIn:{start:{title:"Welcome back to your season",subtitle:"Sign in to your crew’s fishing logbook"}},signUp:{start:{title:"Start your next season",subtitle:"Bring your fishing crew together"}}}} routerPush={routerPush} routerReplace={routerReplace}><ClerkCacheInvalidator/><AppRoutes/></ClerkProvider>;
 }
 function App() {
   return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><ProviderRoutes/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider>;

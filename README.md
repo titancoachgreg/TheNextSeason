@@ -1,6 +1,6 @@
-# Fishing Logbook
+# The Next Season Fishing
 
-A private, shared fishing logbook for families and friend groups. The first supported lake is Smith Mountain Lake, Virginia; the app name and brand are not tied to one lake. The first version supports group access, an interactive lake map, catch logging, searchable history, catch photos, and group catch summaries.
+A private, shared fishing logbook for families and friend groups. Smith Mountain Lake, Virginia is the first supported lake; the product is intended to expand to more lakes. The first version supports group access, an interactive lake map, catch logging, searchable history, catch photos, and group catch summaries.
 
 ## Start here
 

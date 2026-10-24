@@ -1,6 +1,6 @@
-# Fishing Logbook
+# The Next Season Fishing
 
-A private, mobile-first fishing logbook for groups sharing catches and fishing locations. Smith Mountain Lake is the first/default lake; keep the product branding lake-neutral as more lakes may be added.
+A private, mobile-first fishing logbook for groups sharing catches and fishing locations. The product is named The Next Season Fishing; Smith Mountain Lake is the first/default lake, with more lakes planned.
 
 ## Run & Operate
 
