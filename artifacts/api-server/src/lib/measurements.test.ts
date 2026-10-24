@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   inchesToMillimeters,
+  gramsToPounds,
+  millimetersToInches,
   poundsToGrams,
   validCoordinatePair,
 } from "./measurements";
@@ -11,12 +13,17 @@ test("converts pounds to stored grams without inventing missing measurements", (
   assert.equal(poundsToGrams(4.5), 2041);
   assert.equal(poundsToGrams(null), null);
   assert.equal(poundsToGrams(undefined), null);
+  assert.equal(gramsToPounds(poundsToGrams(4.5)), 4.5);
+  assert.equal(gramsToPounds(poundsToGrams(1.2)), 1.2);
+  assert.equal(gramsToPounds(null), null);
 });
 
 test("converts inches to stored millimeters", () => {
   assert.equal(inchesToMillimeters(18.25), 464);
   assert.equal(inchesToMillimeters(0), 0);
   assert.equal(inchesToMillimeters(null), null);
+  assert.equal(millimetersToInches(inchesToMillimeters(18.2)), 18.2);
+  assert.equal(millimetersToInches(null), null);
 });
 
 test("accepts locations only when both coordinates are present or both absent", () => {

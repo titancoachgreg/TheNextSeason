@@ -323,6 +323,33 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /storage/uploads:
+    delete:
+      operationId: deleteUploadedPhoto
+      tags: [fishing]
+      summary: Remove an uploaded catch photo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadedPhotoRemoval"
+      responses:
+        "204":
+          description: Photo removed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Photo is already attached to a catch
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 components:
   schemas:
     HealthStatus:
@@ -526,6 +553,12 @@ components:
         uploadURL: { type: string, format: uri }
         objectPath: { type: string }
       required: [uploadURL, objectPath]
+    UploadedPhotoRemoval:
+      type: object
+      properties:
+        objectPath: { type: string, minLength: 1, maxLength: 500 }
+        catchId: { type: string, format: uuid }
+      required: [objectPath]
   responses:
     BadRequest:
       description: Invalid input

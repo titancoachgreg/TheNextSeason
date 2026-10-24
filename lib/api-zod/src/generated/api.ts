@@ -424,3 +424,18 @@ export const RequestUploadUrlResponse = zod.object({
 })
 
 
+/**
+ * @summary Remove an uploaded catch photo
+ */
+export const deleteUploadedPhotoBodyObjectPathMax = 500;
+
+
+
+export const DeleteUploadedPhotoBody = zod.object({
+  "objectPath": zod.string().min(1).max(deleteUploadedPhotoBodyObjectPathMax),
+  "catchId": zod.string().uuid().optional()
+})
+
+export const DeleteUploadedPhotoResponse = zod.void()
+
+

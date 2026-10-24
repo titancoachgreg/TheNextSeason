@@ -313,6 +313,15 @@ export interface UploadResponse {
   objectPath: string;
 }
 
+export interface UploadedPhotoRemoval {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  objectPath: string;
+  catchId?: string;
+}
+
 /**
  * Invalid input
  */

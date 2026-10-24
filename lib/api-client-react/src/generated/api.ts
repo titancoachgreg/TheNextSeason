@@ -30,6 +30,7 @@ import type {
   CatchInput,
   CatchListResponse,
   CatchUpdate,
+  Error,
   ForbiddenResponse,
   Group,
   GroupDetail,
@@ -44,7 +45,8 @@ import type {
   Summary,
   UnauthorizedResponse,
   UploadRequest,
-  UploadResponse
+  UploadResponse,
+  UploadedPhotoRemoval
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1450,5 +1452,93 @@ export const useRequestUploadUrl = <TError = ErrorType<BadRequestResponse | Unau
         TContext
       > => {
       return useMutation(getRequestUploadUrlMutationOptions(options), queryClient);
+    }
+
+export const getDeleteUploadedPhotoUrl = () => {
+
+
+
+
+  return `/api/storage/uploads`
+}
+
+/**
+ * @summary Remove an uploaded catch photo
+ */
+export const deleteUploadedPhoto = async (uploadedPhotoRemoval: UploadedPhotoRemoval, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getDeleteUploadedPhotoUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadedPhotoRemoval)
+  }
+);}
+
+
+
+
+
+export const getDeleteUploadedPhotoMutationKey = () => ['deleteUploadedPhoto'] as const;
+
+export const getDeleteUploadedPhotoMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUploadedPhoto>>, TError,DeleteUploadedPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteUploadedPhoto>>, TError,DeleteUploadedPhotoMutationVariables, TContext> => {
+
+const mutationKey = getDeleteUploadedPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteUploadedPhoto>>, DeleteUploadedPhotoMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteUploadedPhoto(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteUploadedPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof deleteUploadedPhoto>>>
+    export type DeleteUploadedPhotoMutationBody = BodyType<UploadedPhotoRemoval>
+    export type DeleteUploadedPhotoMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | Error>
+    export type DeleteUploadedPhotoMutationVariables = {data: BodyType<UploadedPhotoRemoval>}
+
+    /**
+ * @summary Remove an uploaded catch photo
+ */
+export const useDeleteUploadedPhoto = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUploadedPhoto>>, TError,DeleteUploadedPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteUploadedPhoto>>,
+        TError,
+        DeleteUploadedPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteUploadedPhotoMutationOptions(options), queryClient);
     }
 

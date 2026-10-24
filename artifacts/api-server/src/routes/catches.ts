@@ -21,7 +21,7 @@ import {
 } from "@workspace/db";
 import { getCatchForGroup } from "../lib/catchData";
 import { ensureFishingUser, findUserGroup, getSignedInUserId } from "../lib/fishingContext";
-import { inchesToMillimeters, poundsToGrams, validCoordinatePair } from "../lib/measurements";
+import { gramsToPounds, inchesToMillimeters, millimetersToInches, poundsToGrams, validCoordinatePair } from "../lib/measurements";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
@@ -97,9 +97,9 @@ router.get("/catches", async (req, res): Promise<void> => {
         caughtAt: row.caughtAt,
         latitude: row.latitude,
         longitude: row.longitude,
-        weightLb: row.weightGrams === null ? null : row.weightGrams / 453.59237,
-        lengthIn: row.lengthMm === null ? null : row.lengthMm / 25.4,
-        girthIn: row.girthMm === null ? null : row.girthMm / 25.4,
+        weightLb: gramsToPounds(row.weightGrams),
+        lengthIn: millimetersToInches(row.lengthMm),
+        girthIn: millimetersToInches(row.girthMm),
         baitOrLure: row.baitOrLure,
         technique: row.technique,
         notes: row.notes,

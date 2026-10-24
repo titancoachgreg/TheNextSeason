@@ -31,6 +31,7 @@ export * from './notFoundResponse';
 export * from './species';
 export * from './summary';
 export * from './unauthorizedResponse';
+export * from './uploadedPhotoRemoval';
 export * from './uploadRequest';
 export * from './uploadRequestContentType';
 export * from './uploadResponse';
