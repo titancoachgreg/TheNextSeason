@@ -1,0 +1,38 @@
+.saved-spot-fish-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid #e2e8df;
+  color: #526b67;
+  font-size: 11px;
+}
+
+.saved-spot-fish-summary > strong {
+  color: #264c50;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.saved-spot-fish-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.saved-spot-fish-pill {
+  padding: 4px 7px;
+  border: 1px solid #dce7db;
+  border-radius: 999px;
+  background: #f0f5ed;
+  color: #315a57;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.saved-location-copy .saved-spot-fish-summary {
+  width: 100%;
+}
