@@ -14,6 +14,7 @@ import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { UserTimeZoneProvider, useUserTimeZone } from "@/components/UserTimeZone";
 import { CatchTimeline } from "@/components/CatchTimeline";
 import { accountDate, localDateTimeToIso, localDateTimeValue } from "@/lib/timeZone";
+import { getFishLoggedOnSpot, getNearbyFish } from "@/lib/savedSpotFish";
 import { GroupMapRequirement } from "@/components/AccountAndGroups";
 import { pendingInvitationKey, resolvePendingInvitation } from "@/lib/invitationContext";
 import "./savedSpotFish.css";
@@ -178,31 +179,6 @@ function useSavedSpotRadius() {
     return {meters,input:String(meters)};
   });
   return {radiusMeters:settings.meters,radiusInput:settings.input,setInput,commitInput};
-}
-function summarizeSpotFish(catches:CatchRecord[]) {
-  const species=new Map<string,{speciesId:string;speciesName:string;count:number}>();
-  for(const catchRecord of catches){
-    const existing=species.get(catchRecord.speciesId);
-    if(existing)existing.count+=catchRecord.quantity;
-    else species.set(catchRecord.speciesId,{speciesId:catchRecord.speciesId,speciesName:catchRecord.speciesName,count:catchRecord.quantity});
-  }
-  return [...species.values()].sort((a,b)=>a.speciesName.localeCompare(b.speciesName));
-}
-function getFishLoggedOnSpot(location:SavedLocationRecord,catches:CatchRecord[]) {
-  return summarizeSpotFish(catches.filter(catchRecord=>catchRecord.savedLocationId===location.id));
-}
-function getNearbyFish(location:SavedLocationRecord,catches:CatchRecord[],radiusMeters:number) {
-  return summarizeSpotFish(catches.filter(catchRecord=>
-    catchRecord.savedLocationId!==location.id&&
-    catchRecord.latitude!=null&&catchRecord.longitude!=null&&
-    distanceInMeters(location.latitude,location.longitude,catchRecord.latitude,catchRecord.longitude)<=radiusMeters
-  ));
-}
-function distanceInMeters(lat1:number,lng1:number,lat2:number,lng2:number) {
-  const radians=(degrees:number)=>degrees*Math.PI/180;
-  const dLat=radians(lat2-lat1),dLng=radians(lng2-lng1);
-  const a=Math.sin(dLat/2)**2+Math.cos(radians(lat1))*Math.cos(radians(lat2))*Math.sin(dLng/2)**2;
-  return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
 function SavedSpotFishSummary({location,catches,radiusMeters,loading=false,error=false}:{location:SavedLocationRecord;catches:CatchRecord[];radiusMeters:number;loading?:boolean;error?:boolean}) {
   const loggedFish=getFishLoggedOnSpot(location,catches);
