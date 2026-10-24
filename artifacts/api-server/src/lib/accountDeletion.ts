@@ -9,6 +9,7 @@ import {
 } from "@workspace/db";
 import { ObjectNotFoundError, ObjectStorageService, objectStorageClient } from "./objectStorage";
 import { logger } from "./logger";
+import { alertOverdueAccountDeletions, type DeletionFailureKind } from "./accountDeletionOperations";
 
 const storage = new ObjectStorageService();
 const UPLOAD_SETTLE_MS = 16 * 60_000; // Existing signed PUT URLs expire after 15 minutes.
@@ -137,7 +138,8 @@ function notFound(error: unknown): boolean {
 // queued paths and the identity tombstone survive restarts until cleanup succeeds.
 export async function processAccountDeletions(onlyUserId?: string): Promise<void> {
   const due = await db.select({ id: jobs.userId }).from(jobs)
-    .where(and(isNull(jobs.completedAt), lte(jobs.nextAttemptAt, new Date()), onlyUserId ? eq(jobs.userId, onlyUserId) : undefined)).limit(5);
+    .where(and(isNull(jobs.completedAt), lte(jobs.nextAttemptAt, new Date()), onlyUserId ? eq(jobs.userId, onlyUserId) : undefined))
+    .orderBy(asc(jobs.nextAttemptAt)).limit(5);
   for (const { id } of due) {
     await db.transaction(async tx => {
       const [job] = await tx.select().from(jobs)
@@ -147,15 +149,18 @@ export async function processAccountDeletions(onlyUserId?: string): Promise<void
       let identityDeletedAt = job.identityDeletedAt;
       let scanSucceeded = false;
       let candidates = job.photoPaths;
+      const failureKinds: DeletionFailureKind[] = [];
       try {
         candidates = [...new Set([...candidates, ...await listOwnedUploads(id)])];
         scanSucceeded = true;
       } catch {
+        failureKinds.push("photo_scan");
         logger.warn("Account photo scan deferred; deletion will retry");
       }
       const remaining: string[] = [];
       for (const path of candidates) {
         if (!path.startsWith("/objects/uploads/") || path.includes("..") || path.includes("\\")) {
+          failureKinds.push("invalid_photo_path");
           remaining.push(path);
           continue;
         }
@@ -170,7 +175,10 @@ export async function processAccountDeletions(onlyUserId?: string): Promise<void
           }
           await storage.deleteObjectEntityFile(path);
         } catch (error) {
-          if (!notFound(error)) remaining.push(path);
+          if (!notFound(error)) {
+            remaining.push(path);
+            failureKinds.push("photo_removal");
+          }
         }
       }
       if (!identityDeletedAt) {
@@ -179,16 +187,29 @@ export async function processAccountDeletions(onlyUserId?: string): Promise<void
           identityDeletedAt = new Date();
         } catch (error) {
           if (notFound(error)) identityDeletedAt = new Date();
-          else logger.warn("Account sign-in removal deferred; deletion will retry");
+          else {
+            failureKinds.push("identity_provider");
+            logger.warn("Account sign-in removal deferred; deletion will retry");
+          }
         }
       }
       const now = new Date();
       const settled = now.getTime() >= job.requestedAt.getTime() + UPLOAD_SETTLE_MS;
       const completed = Boolean(identityDeletedAt && scanSucceeded && remaining.length === 0 && settled);
+      const failed = failureKinds.length > 0;
       await tx.update(jobs).set({
         photoPaths: remaining, identityDeletedAt, completedAt: completed ? now : null,
         attempts: job.attempts + 1,
-        nextAttemptAt: new Date(now.getTime() + Math.min(60 * 60_000, 30_000 * 2 ** Math.min(job.attempts, 7))),
+        lastAttemptAt: now,
+        consecutiveFailures: failed ? job.consecutiveFailures + 1 : 0,
+        firstFailureAt: failed ? job.firstFailureAt ?? now : null,
+        failureKinds: [...new Set(failureKinds)],
+        ...(!failed || job.consecutiveFailures === 0
+          ? { nextAlertAt: now, alertFailures: 0 } : {}),
+        // Successful passes waiting only for expiry must not grow failure backoff.
+        nextAttemptAt: new Date(!failed && !completed
+          ? Math.max(now.getTime() + 30_000, job.requestedAt.getTime() + UPLOAD_SETTLE_MS)
+          : now.getTime() + Math.min(60 * 60_000, 30_000 * 2 ** Math.min(job.consecutiveFailures, 7))),
       }).where(eq(jobs.userId, id));
     });
   }
@@ -201,8 +222,12 @@ export function startAccountDeletionWorker() {
   const tick = async () => {
     if (running) return;
     running = true;
-    try { await processAccountDeletions(); }
-    catch { logger.error("Account deletion worker failed; queued cleanup will retry"); }
+    try {
+      try { await processAccountDeletions(); }
+      catch { logger.error("Account deletion worker failed; queued cleanup will retry"); }
+      await alertOverdueAccountDeletions();
+    }
+    catch { logger.error("Account deletion monitor failed; overdue checks will retry"); }
     finally { running = false; }
   };
   void tick();

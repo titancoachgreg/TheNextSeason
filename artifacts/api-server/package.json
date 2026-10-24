@@ -8,6 +8,7 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "account-deletions": "tsx src/maintenance/accountDeletions.ts",
     "test": "tsx --test src/lib/*.test.ts",
     "test:invitations": "tsx --test src/routes/groupInvitations.test.ts",
     "test:workspace": "tsx --test src/routes/workspace.test.ts",

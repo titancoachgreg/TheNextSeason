@@ -13,6 +13,7 @@ A private, mobile-first fishing logbook for groups sharing catches and fishing l
 - `pnpm --filter @workspace/api-server run test:photo-cleanup:storage` — verify cleanup with tiny real uploads in random test-only namespaces; removes those fixtures afterward.
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API types after editing `lib/api-spec/openapi.yaml`.
 - `pnpm --filter @workspace/db run push` — apply schema changes to the development database.
+- `pnpm --filter @workspace/api-server run account-deletions -- list` — infrastructure-only cleanup diagnostics; see `docs/account-deletion-operations.md` for confirmed retries and Gmail alerts.
 - Replit provisions `DATABASE_URL`, Clerk credentials, and App Storage configuration; keep their values in managed secrets.
 
 ## Stack
