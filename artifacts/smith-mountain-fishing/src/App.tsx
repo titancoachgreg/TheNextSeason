@@ -141,15 +141,13 @@ function Landing() {
 function GroupSelectionPage() {
   const {isLoaded,isSignedIn}=useUser();
   const me=useGetMe({query:{queryKey:getGetMeQueryKey(),enabled:isSignedIn}});
-  const {signOut}=useClerk();
   if(!isLoaded||isSignedIn&&me.isLoading)return <div className="auth-loading"><div className="brand-mark"><Waves/></div><span/></div>;
   if(!isSignedIn)return <Redirect to="/sign-in"/>;
-  if(me.isError)return <main className="groups-home-page"><header className="groups-home-header"><Brand/></header><section className="groups-home-card"><Notice kind="error">Couldn’t load your groups. <button type="button" className="account-link" onClick={()=>void me.refetch()}>Try again</button></Notice></section></main>;
+  if(me.isError)return <Shell title="My groups" showLogActions={false}><section className="groups-home-card"><Notice kind="error">Couldn’t load your groups. <button type="button" className="account-link" onClick={()=>void me.refetch()}>Try again</button></Notice></section></Shell>;
   const groups=me.data?.groups??[];
   if(!groups.length)return <Redirect to="/group/setup"/>;
   const openGroup=(groupId:string)=>{localStorage.setItem(activeGroupKey,groupId);queryClient.clear();window.location.assign(`${basePath}/map`)};
-  return <main className="groups-home-page">
-    <header className="groups-home-header"><Brand/><div className="groups-home-actions"><Link href="/account" className="account-link">My account</Link><button type="button" className="account-link" onClick={()=>void signOut({redirectUrl:basePath||"/"})}><LogOut size={15}/> Sign out</button></div></header>
+  return <Shell title="My groups" showLogActions={false}>
     <section className="groups-home-card" aria-labelledby="groups-home-title">
       <div className="kicker">YOUR FISHING CREWS</div><h1 id="groups-home-title">Choose a group</h1><p className="groups-home-description">Open the logbook for the crew you’re fishing with.</p>
       <div className="groups-home-list">{groups.map(group=><button className="group-choice-card" key={group.groupId} type="button" onClick={()=>openGroup(group.groupId)} data-testid={`button-open-group-${group.groupId}`}>
@@ -157,7 +155,7 @@ function GroupSelectionPage() {
       </button>)}</div>
       <Button href="/group/setup" variant="outline"><Plus size={16}/> Create or join another group</Button>
     </section>
-  </main>;
+  </Shell>;
 }
 
 function HomeMap() {

@@ -614,10 +614,6 @@ h1,h2,h3,.brand { font-family: 'Outfit', sans-serif; }
   .stats-filters { grid-template-columns:1fr;align-items:stretch; }
   .stats-filter-stack,.stats-filters>.stats-saved-spot-filter { grid-column:1;grid-row:auto; }
 }
-.groups-home-page { min-height:100dvh;padding:22px clamp(16px,5vw,64px) 60px;background:#f3f0e3;color:#17343e; }
-.groups-home-header { width:min(100%,1000px);margin:0 auto 54px;display:flex;align-items:center;justify-content:space-between;gap:18px; }
-.groups-home-actions { display:flex;align-items:center;gap:16px; }
-.groups-home-actions .account-link { display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap; }
 .groups-home-card { width:min(100%,720px);margin:0 auto;padding:32px;background:#fffdf7;border:1px solid #d7dfd7;border-radius:15px;box-shadow:0 12px 36px #153d4812; }
 .groups-home-card h1 { margin:6px 0 8px;font:600 34px/1.15 'Outfit',sans-serif;color:#17343e; }
 .groups-home-description { margin:0;color:#71817b;font-size:13px;line-height:1.6; }
@@ -632,10 +628,6 @@ h1,h2,h3,.brand { font-family: 'Outfit', sans-serif; }
 .group-choice-action { display:inline-flex;align-items:center;gap:6px;color:#176b70;font-size:11px;font-weight:700;white-space:nowrap; }
 .groups-home-card>.btn { margin-top:4px; }
 @media(max-width:600px) {
-  .groups-home-page { padding:18px 15px 38px; }
-  .groups-home-header { margin-bottom:32px; }
-  .groups-home-actions { gap:7px; }
-  .groups-home-actions .account-link { font-size:10px; }
   .groups-home-card { padding:22px 17px; }
   .groups-home-card h1 { font-size:29px; }
   .group-choice-card { gap:9px;padding:11px; }
