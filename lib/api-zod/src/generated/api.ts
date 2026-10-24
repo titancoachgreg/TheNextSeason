@@ -548,6 +548,68 @@ export const CreateCatchResponse = zod.object({
 
 
 /**
+ * @summary Split fish out of a catch batch into individual logs
+ */
+export const SplitCatchBatchParams = zod.object({
+  "catchId": zod.coerce.string()
+})
+
+export const splitCatchBatchBodyFishItemWeightLbMin = 0;
+export const splitCatchBatchBodyFishItemWeightLbMax = 2000;
+
+export const splitCatchBatchBodyFishItemLengthInMin = 0;
+export const splitCatchBatchBodyFishItemLengthInMax = 1000;
+
+export const splitCatchBatchBodyFishItemGirthInMin = 0;
+export const splitCatchBatchBodyFishItemGirthInMax = 1000;
+
+export const splitCatchBatchBodyFishMax = 1000;
+
+
+
+export const SplitCatchBatchBody = zod.object({
+  "fish": zod.array(zod.object({
+  "weightLb": zod.number().min(splitCatchBatchBodyFishItemWeightLbMin).max(splitCatchBatchBodyFishItemWeightLbMax).nullish(),
+  "lengthIn": zod.number().min(splitCatchBatchBodyFishItemLengthInMin).max(splitCatchBatchBodyFishItemLengthInMax).nullish(),
+  "girthIn": zod.number().min(splitCatchBatchBodyFishItemGirthInMin).max(splitCatchBatchBodyFishItemGirthInMax).nullish()
+})).min(1).max(splitCatchBatchBodyFishMax)
+})
+
+export const splitCatchBatchResponseSplitCatchesItemQuantityMax = 1000;
+
+export const splitCatchBatchResponseRemainingQuantityMin = 0;
+export const splitCatchBatchResponseRemainingQuantityMax = 1000;
+
+
+
+export const SplitCatchBatchResponse = zod.object({
+  "splitCatches": zod.array(zod.object({
+  "quantity": zod.number().int().min(1).max(splitCatchBatchResponseSplitCatchesItemQuantityMax).describe('Number of fish of this species represented by this log entry.'),
+  "id": zod.string(),
+  "speciesId": zod.string(),
+  "speciesName": zod.string(),
+  "anglerUserId": zod.string(),
+  "anglerName": zod.string(),
+  "createdByUserId": zod.string(),
+  "caughtAt": zod.coerce.date(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "weightLb": zod.number().nullable(),
+  "lengthIn": zod.number().nullable(),
+  "girthIn": zod.number().nullable(),
+  "baitOrLure": zod.string().nullable(),
+  "technique": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "catchAndRelease": zod.boolean().nullable(),
+  "photoPath": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "remainingQuantity": zod.number().int().min(splitCatchBatchResponseRemainingQuantityMin).max(splitCatchBatchResponseRemainingQuantityMax)
+})
+
+
+/**
  * @summary Get a catch from the current group
  */
 export const GetCatchParams = zod.object({

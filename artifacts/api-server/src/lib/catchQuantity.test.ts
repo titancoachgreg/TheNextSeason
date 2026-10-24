@@ -77,10 +77,10 @@ after(async () => {
   }
 });
 
-function request(path: string, method = "GET", body?: object) {
+function request(path: string, method = "GET", body?: object, actor = userId) {
   return fetch(`${base}${path}`, {
     method,
-    headers: { "Content-Type": "application/json", "x-test-user": userId, "x-fishing-group-id": groupId },
+    headers: { "Content-Type": "application/json", "x-test-user": actor, "x-fishing-group-id": groupId },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
 }
@@ -187,4 +187,72 @@ test("batch fish counts save once and count correctly through history and stats"
     Object.fromEntries(groupSummary.speciesTotals.map(total => [total.speciesId, total.count])),
     { [speciesId]: bassFish, [otherSpeciesId]: allCrappieFish },
   );
+
+  const splitBatchResponse = await request("/catches", "POST", {
+    ...common, quantity: 4, baitOrLure: "spinner", notes: "Under the bridge",
+  });
+  assert.equal(splitBatchResponse.status, 201);
+  const splitBatch = await splitBatchResponse.json() as { id: string; quantity: number };
+  assert.equal((await request(`/catches/${splitBatch.id}/split`, "POST", { fish: [{}] }, otherAnglerUserId)).status, 403);
+  assert.equal((await request(`/catches/${splitBatch.id}/split`, "POST", { fish: [{}, {}, {}, {}, {}] })).status, 400);
+
+  const beforeSplitHistory = await (await request("/catches?limit=200")).json() as { totalFish: number; total: number };
+  const partialSplitResponse = await request(`/catches/${splitBatch.id}/split`, "POST", {
+    fish: [{ weightLb: 1.5, lengthIn: 14 }, { lengthIn: 13, girthIn: 8 }],
+  });
+  assert.equal(partialSplitResponse.status, 200, await partialSplitResponse.clone().text());
+  const partialSplit = await partialSplitResponse.json() as {
+    splitCatches: Array<{ id: string; quantity: number; weightLb: number | null; lengthIn: number | null;
+      girthIn: number | null; latitude: number | null; longitude: number | null; baitOrLure: string | null; notes: string | null }>;
+    remainingQuantity: number;
+  };
+  assert.equal(partialSplit.remainingQuantity, 2);
+  assert.equal(partialSplit.splitCatches.length, 2);
+  assert.deepEqual(partialSplit.splitCatches.map(row => row.quantity), [1, 1]);
+  assert.equal(partialSplit.splitCatches[0].weightLb, 1.5);
+  assert.equal(partialSplit.splitCatches[0].lengthIn, 14);
+  assert.equal(partialSplit.splitCatches[1].weightLb, null);
+  assert.equal(partialSplit.splitCatches[1].lengthIn, 13);
+  for (const fish of partialSplit.splitCatches) {
+    assert.equal(fish.latitude, common.latitude);
+    assert.equal(fish.longitude, common.longitude);
+    assert.equal(fish.baitOrLure, "spinner");
+    assert.equal(fish.notes, "Under the bridge");
+  }
+  const afterPartialHistory = await (await request("/catches?limit=200")).json() as { totalFish: number; total: number };
+  assert.equal(afterPartialHistory.totalFish, beforeSplitHistory.totalFish);
+  assert.equal(afterPartialHistory.total, beforeSplitHistory.total + 2);
+  const remainingBatchResponse = await request(`/catches/${splitBatch.id}`);
+  assert.equal(remainingBatchResponse.status, 200);
+  assert.equal((await remainingBatchResponse.json() as { quantity: number }).quantity, 2);
+
+  const fullSplitResponse = await request(`/catches/${splitBatch.id}/split`, "POST", {
+    fish: [{}, { weightLb: 2 }],
+  });
+  assert.equal(fullSplitResponse.status, 200, await fullSplitResponse.clone().text());
+  const fullSplit = await fullSplitResponse.json() as { remainingQuantity: number; splitCatches: Array<{ quantity: number }> };
+  assert.equal(fullSplit.remainingQuantity, 0);
+  assert.deepEqual(fullSplit.splitCatches.map(row => row.quantity), [1, 1]);
+  assert.equal((await request(`/catches/${splitBatch.id}`)).status, 404);
+  const afterFullSplitHistory = await (await request("/catches?limit=200")).json() as { totalFish: number; total: number };
+  assert.equal(afterFullSplitHistory.totalFish, beforeSplitHistory.totalFish);
+  assert.equal(afterFullSplitHistory.total, beforeSplitHistory.total + 3);
+  const splitSummary = await (await request("/stats/summary")).json() as { totalCatches: number };
+  assert.equal(splitSummary.totalCatches, beforeSplitHistory.totalFish);
+  const splitTimeline = await (await request("/stats/timeline?period=all&timeZone=UTC")).json() as { points: Array<{ count: number }> };
+  assert.equal(splitTimeline.points.reduce((sum, point) => sum + point.count, 0), beforeSplitHistory.totalFish);
+
+  const concurrentBatchResponse = await request("/catches", "POST", { ...common, quantity: 3 });
+  assert.equal(concurrentBatchResponse.status, 201);
+  const concurrentBatch = await concurrentBatchResponse.json() as { id: string };
+  const beforeConcurrentSplit = (await (await request("/catches?limit=200")).json() as { totalFish: number }).totalFish;
+  const competingSplits = await Promise.all([
+    request(`/catches/${concurrentBatch.id}/split`, "POST", { fish: [{}, {}] }),
+    request(`/catches/${concurrentBatch.id}/split`, "POST", { fish: [{}, {}] }),
+  ]);
+  assert.deepEqual(competingSplits.map(response => response.status).sort(), [200, 400]);
+  const afterConcurrentSplit = await (await request("/catches?limit=200")).json() as { totalFish: number };
+  assert.equal(afterConcurrentSplit.totalFish, beforeConcurrentSplit);
+  assert.equal((await request(`/catches/${concurrentBatch.id}`)).status, 200);
+  assert.equal((await (await request(`/catches/${concurrentBatch.id}`)).json() as { quantity: number }).quantity, 1);
 });

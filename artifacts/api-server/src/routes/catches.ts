@@ -3,6 +3,9 @@ import { Router, type IRouter } from "express";
 import {
   CreateCatchBody,
   CreateCatchResponse,
+  SplitCatchBatchBody,
+  SplitCatchBatchParams,
+  SplitCatchBatchResponse,
   DeleteCatchParams,
   GetCatchParams,
   GetCatchResponse,
@@ -216,6 +219,106 @@ router.get("/catches/:catchId", async (req, res): Promise<void> => {
     return;
   }
   res.json(GetCatchResponse.parse(record));
+});
+
+router.post("/catches/:catchId/split", async (req, res): Promise<void> => {
+  const params = SplitCatchBatchParams.safeParse(req.params);
+  const parsed = SplitCatchBatchBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const userId = getSignedInUserId(req);
+  const context = userId ? await findUserGroup(userId, req.get("x-fishing-group-id")) : null;
+  if (!context || !userId) {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+
+  const result = await db.transaction(async tx => {
+    const [batch] = await tx.select().from(fishingCatchesTable)
+      .where(and(
+        eq(fishingCatchesTable.id, params.data.catchId),
+        eq(fishingCatchesTable.groupId, context.group.id),
+      ))
+      .for("update")
+      .limit(1);
+    if (!batch) return { status: "notFound" as const };
+    if (batch.createdByUserId !== userId && context.membership.role === "member") {
+      return { status: "forbidden" as const };
+    }
+    if (batch.quantity <= 1) {
+      return { status: "notBatch" as const };
+    }
+    if (parsed.data.fish.length > batch.quantity) {
+      return { status: "tooMany" as const };
+    }
+
+    const remainingQuantity = batch.quantity - parsed.data.fish.length;
+    const now = new Date();
+    const ids = await tx.insert(fishingCatchesTable).values(parsed.data.fish.map(fish => ({
+      groupId: batch.groupId,
+      speciesId: batch.speciesId,
+      quantity: 1,
+      anglerUserId: batch.anglerUserId,
+      tripId: batch.tripId,
+      caughtAt: batch.caughtAt,
+      latitude: batch.latitude,
+      longitude: batch.longitude,
+      weightGrams: poundsToGrams(fish.weightLb),
+      lengthMm: inchesToMillimeters(fish.lengthIn),
+      girthMm: inchesToMillimeters(fish.girthIn),
+      baitOrLure: batch.baitOrLure,
+      technique: batch.technique,
+      notes: batch.notes,
+      catchAndRelease: batch.catchAndRelease,
+      photoPath: batch.photoPath,
+      createdByUserId: userId,
+    }))).returning({ id: fishingCatchesTable.id });
+
+    if (remainingQuantity > 0) {
+      await tx.update(fishingCatchesTable)
+        .set({ quantity: remainingQuantity, updatedAt: now })
+        .where(eq(fishingCatchesTable.id, batch.id));
+    } else {
+      const removed = await tx.delete(fishingCatchesTable)
+        .where(eq(fishingCatchesTable.id, batch.id))
+        .returning({ photoPath: fishingCatchesTable.photoPath });
+      await queuePhotoCleanup(tx, context.group.id, removed.map(row => row.photoPath));
+    }
+    return { status: "success" as const, ids: ids.map(row => row.id), remainingQuantity };
+  });
+
+  if (result.status === "notFound") {
+    res.status(404).json({ error: "Catch not found" });
+    return;
+  }
+  if (result.status === "forbidden") {
+    res.status(403).json({ error: "You can only split catches you recorded" });
+    return;
+  }
+  if (result.status === "notBatch") {
+    res.status(400).json({ error: "Only catch batches can be split" });
+    return;
+  }
+  if (result.status === "tooMany") {
+    res.status(400).json({ error: "You can’t split more fish than this batch contains." });
+    return;
+  }
+
+  const splitCatches = await Promise.all(result.ids.map(catchId => getCatchForGroup(context.group.id, catchId)));
+  if (splitCatches.some(record => !record)) {
+    res.status(500).json({ error: "Could not read the split catches" });
+    return;
+  }
+  res.json(SplitCatchBatchResponse.parse({
+    splitCatches,
+    remainingQuantity: result.remainingQuantity,
+  }));
 });
 
 router.patch("/catches/:catchId", async (req, res): Promise<void> => {

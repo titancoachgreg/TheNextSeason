@@ -626,6 +626,44 @@ export interface CatchUpdate {
   photoPath?: string | null;
 }
 
+export interface CatchSplitFishMeasurements {
+  /**
+     * @minimum 0
+     * @maximum 2000
+     * @nullable
+     */
+  weightLb?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     * @nullable
+     */
+  lengthIn?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     * @nullable
+     */
+  girthIn?: number | null;
+}
+
+export interface CatchBatchSplitInput {
+  /**
+     * @minItems 1
+     * @maxItems 1000
+     */
+  fish: CatchSplitFishMeasurements[];
+}
+
+export interface CatchBatchSplitResponse {
+  splitCatches: Catch[];
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  remainingQuantity: number;
+}
+
 export interface CatchListResponse {
   catches: Catch[];
   /** Number of matching catch log entries */
