@@ -33,10 +33,20 @@ const router: IRouter = Router();
 router.use(requireAuth);
 
 router.get("/catches", async (req, res): Promise<void> => {
+  const from = parseCatchHistoryBound(req.query.from, "from");
+  if (from.error) {
+    res.status(400).json({ error: from.error });
+    return;
+  }
+  const to = parseCatchHistoryBound(req.query.to, "to");
+  if (to.error) {
+    res.status(400).json({ error: to.error });
+    return;
+  }
   const params = ListCatchesQueryParams.safeParse({
     ...req.query,
-    ...(typeof req.query.from === "string" ? { from: new Date(req.query.from) } : {}),
-    ...(typeof req.query.to === "string" ? { to: new Date(req.query.to) } : {}),
+    ...(from.date ? { from: from.date } : {}),
+    ...(to.date ? { to: to.date } : {}),
   });
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -513,6 +523,45 @@ function validPhotoPath(path: string | null | undefined): boolean {
 
 function toDate(value: string | Date): Date {
   return value instanceof Date ? value : new Date(value);
+}
+
+function parseCatchHistoryBound(
+  value: unknown,
+  field: "from" | "to",
+): { date?: Date; error?: string } {
+  if (typeof value !== "string") return {};
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
+  if (!match) {
+    return { error: `Invalid '${field}' timestamp. Use an RFC 3339 date-time with an explicit timezone.` };
+  }
+
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, , , , offsetHourText, offsetMinuteText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const offsetHour = offsetHourText === undefined ? 0 : Number(offsetHourText);
+  const offsetMinute = offsetMinuteText === undefined ? 0 : Number(offsetMinuteText);
+
+  if (
+    month < 1 || month > 12 ||
+    day < 1 || day > daysInMonth[month - 1] ||
+    hour > 23 || minute > 59 || second > 59 ||
+    offsetHour > 23 || offsetMinute > 59
+  ) {
+    return { error: `Invalid '${field}' timestamp. Use an RFC 3339 date-time with a valid date and time.` };
+  }
+
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) {
+    return { error: `Invalid '${field}' timestamp. Use an RFC 3339 date-time with a valid date and time.` };
+  }
+  return { date };
 }
 
 function hasField<K extends string>(value: object, key: K): boolean {

@@ -436,8 +436,8 @@ export const ListCatchesQueryParams = zod.object({
   "speciesId": zod.coerce.string().optional(),
   "anglerUserId": zod.coerce.string().optional(),
   "savedLocationId": zod.coerce.string().uuid().optional(),
-  "from": zod.date().optional().describe('Inclusive lower timestamp bound; applies to returned catches and both totals.'),
-  "to": zod.date().optional().describe('Inclusive upper timestamp bound; applies to returned catches and both totals.'),
+  "from": zod.date().optional().describe('Inclusive lower RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.'),
+  "to": zod.date().optional().describe('Inclusive upper RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.'),
   "limit": zod.coerce.number().int().min(1).max(listCatchesQueryLimitMax).default(listCatchesQueryLimitDefault),
   "offset": zod.coerce.number().int().min(listCatchesQueryOffsetMin).default(listCatchesQueryOffsetDefault)
 })

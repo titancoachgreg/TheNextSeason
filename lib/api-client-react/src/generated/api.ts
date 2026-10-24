@@ -2290,7 +2290,7 @@ export const getListCatchesQueryKey = (params?: ListCatchesParams,) => {
     }
 
 
-export const getListCatchesQueryOptions = <TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(params?: ListCatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListCatchesQueryOptions = <TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(params?: ListCatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2309,10 +2309,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListCatchesQueryResult = NonNullable<Awaited<ReturnType<typeof listCatches>>>
-export type ListCatchesQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+export type ListCatchesQueryError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
 
 
-export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
  params: undefined |  ListCatchesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatches>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listCatches>>,
@@ -2322,7 +2322,7 @@ export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
  params?: ListCatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatches>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listCatches>>,
@@ -2332,7 +2332,7 @@ export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
  params?: ListCatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -2340,7 +2340,7 @@ export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, 
  * @summary List the current group's catches
  */
 
-export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useListCatches<TData = Awaited<ReturnType<typeof listCatches>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
  params?: ListCatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

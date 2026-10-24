@@ -347,6 +347,16 @@ test("date-filtered history totals match catches on the inclusive range boundari
   assert.equal(matchingHistory.total, 2);
   assert.equal(matchingHistory.totalFish, 8);
 
+  const offsetBounds = new URLSearchParams({
+    from: "2001-05-03T02:00:00+02:00",
+    to: "2001-05-06T01:59:59.999+02:00",
+  });
+  const offsetResponse = await request(`/catches?${offsetBounds}`);
+  assert.equal(offsetResponse.status, 200, await offsetResponse.clone().text());
+  const offsetHistory = await offsetResponse.json() as { total: number; totalFish: number };
+  assert.equal(offsetHistory.total, 2);
+  assert.equal(offsetHistory.totalFish, 8);
+
   const emptyHistory = await (await request(
     "/catches?from=2001-05-04T00%3A00%3A00.000Z&to=2001-05-04T23%3A59%3A59.999Z",
   )).json() as {
@@ -357,4 +367,29 @@ test("date-filtered history totals match catches on the inclusive range boundari
   assert.equal(emptyHistory.catches.length, 0);
   assert.equal(emptyHistory.total, 0);
   assert.equal(emptyHistory.totalFish, 0);
+});
+
+test("catch history rejects malformed and impossible timestamp bounds", async () => {
+  const invalidValues = [
+    "not-a-date",
+    "2024-02-30T12:00:00Z",
+    "2023-02-29T12:00:00Z",
+    "2024-13-01T12:00:00Z",
+    "2024-01-01T25:00:00Z",
+    "2024-01-01T12:00:00+24:00",
+    "2024-01-01T12:00:00+02:60",
+    "2024-01-01T12:00:00",
+    "2024-01-01",
+    "2024-01-01 12:00:00Z",
+  ];
+
+  for (const field of ["from", "to"] as const) {
+    for (const value of invalidValues) {
+      const response = await request(`/catches?${new URLSearchParams({ [field]: value })}`);
+      assert.equal(response.status, 400, `${field}=${value} should be rejected`);
+      const body = await response.json() as { error: string };
+      assert.match(body.error, new RegExp(`'${field}'`));
+      assert.match(body.error, /RFC 3339/i);
+    }
+  }
 });

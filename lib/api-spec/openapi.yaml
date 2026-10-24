@@ -551,13 +551,13 @@ paths:
             format: uuid
         - in: query
           name: from
-          description: Inclusive lower timestamp bound; applies to returned catches and both totals.
+          description: Inclusive lower RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.
           schema:
             type: string
             format: date-time
         - in: query
           name: to
-          description: Inclusive upper timestamp bound; applies to returned catches and both totals.
+          description: Inclusive upper RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.
           schema:
             type: string
             format: date-time
@@ -581,6 +581,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CatchListResponse"
+        "400":
+          description: Invalid catch-history query parameters, including malformed or impossible timestamp bounds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":

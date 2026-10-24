@@ -807,11 +807,11 @@ speciesId?: string;
 anglerUserId?: string;
 savedLocationId?: string;
 /**
- * Inclusive lower timestamp bound; applies to returned catches and both totals.
+ * Inclusive lower RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.
  */
 from?: string;
 /**
- * Inclusive upper timestamp bound; applies to returned catches and both totals.
+ * Inclusive upper RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.
  */
 to?: string;
 /**
