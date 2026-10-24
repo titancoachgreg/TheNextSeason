@@ -1,4 +1,4 @@
-import { getAuth } from "@clerk/express";
+import { clerkClient, getAuth } from "@clerk/express";
 import type { Request, Response } from "express";
 import { and, eq } from "drizzle-orm";
 import { db, fishingGroupMembersTable, fishingGroupsTable, fishingUsersTable } from "@workspace/db";
@@ -13,17 +13,29 @@ export async function ensureFishingUser(req: Request): Promise<FishingUser | nul
   if (!userId) return null;
 
   const claims = (getAuth(req).sessionClaims ?? {}) as Record<string, unknown>;
+  const identity = await clerkClient.users.getUser(userId);
+  const primaryEmail = identity.emailAddresses.find(address => address.id === identity.primaryEmailAddressId);
   const email =
+    (primaryEmail?.verification?.status === "verified" ? primaryEmail.emailAddress.toLowerCase() : undefined) ??
     readString(claims.email) ??
     readString(claims.email_address) ??
     `${userId}@users.invalid`;
-  const displayName =
-    readString(claims.name) ??
+  const claimDisplayName =
+    [identity.firstName, identity.lastName].filter(Boolean).join(" ").trim() ||
+    readString(claims.name) ||
     [readString(claims.given_name), readString(claims.family_name)]
       .filter(Boolean)
-      .join(" ") ??
-    "Angler";
-  const imageUrl = readString(claims.image_url) ?? readString(claims.picture) ?? null;
+      .join(" ");
+  const imageUrl = identity.imageUrl ?? readString(claims.image_url) ?? readString(claims.picture) ?? null;
+  const [existingUser] = await db
+    .select({ displayName: fishingUsersTable.displayName })
+    .from(fishingUsersTable)
+    .where(eq(fishingUsersTable.id, userId))
+    .limit(1);
+  const displayName =
+    claimDisplayName && claimDisplayName.toLowerCase() !== "angler"
+      ? claimDisplayName
+      : existingUser?.displayName ?? "Angler";
 
   const [user] = await db
     .insert(fishingUsersTable)
@@ -31,7 +43,6 @@ export async function ensureFishingUser(req: Request): Promise<FishingUser | nul
     .onConflictDoUpdate({
       target: fishingUsersTable.id,
       set: {
-        displayName: displayName || "Angler",
         email,
         imageUrl,
         updatedAt: new Date(),
@@ -43,12 +54,17 @@ export async function ensureFishingUser(req: Request): Promise<FishingUser | nul
 
 export async function findUserGroup(
   userId: string,
+  requestedGroupId?: string,
 ): Promise<{ group: typeof fishingGroupsTable.$inferSelect; membership: FishingGroupMember } | null> {
+  if (requestedGroupId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedGroupId)) return null;
+  const filters = [eq(fishingGroupMembersTable.userId, userId)];
+  if (requestedGroupId) filters.push(eq(fishingGroupMembersTable.groupId, requestedGroupId));
   const [result] = await db
     .select({ group: fishingGroupsTable, membership: fishingGroupMembersTable })
     .from(fishingGroupMembersTable)
     .innerJoin(fishingGroupsTable, eq(fishingGroupMembersTable.groupId, fishingGroupsTable.id))
-    .where(eq(fishingGroupMembersTable.userId, userId))
+    .where(and(...filters))
+    .orderBy(fishingGroupMembersTable.joinedAt)
     .limit(1);
 
   return result ?? null;

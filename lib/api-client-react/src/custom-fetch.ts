@@ -336,6 +336,12 @@ export async function customFetch<T = unknown>(
   }
 
   const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
+  if (typeof window !== "undefined") {
+    const activeGroupId = window.localStorage.getItem("tns.activeGroupId");
+    if (activeGroupId && !headers.has("x-fishing-group-id")) {
+      headers.set("x-fishing-group-id", activeGroupId);
+    }
+  }
 
   if (
     typeof init.body === "string" &&

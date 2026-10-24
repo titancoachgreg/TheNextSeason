@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './acceptGroupInvitation200';
 export * from './badRequestResponse';
 export * from './catch';
 export * from './catchInput';
@@ -13,12 +14,20 @@ export * from './catchListResponse';
 export * from './catchUpdate';
 export * from './error';
 export * from './forbiddenResponse';
+export * from './getSummaryParams';
 export * from './group';
+export * from './groupDeletionInput';
 export * from './groupDetail';
 export * from './groupDetailRole';
+export * from './groupEmailInvitation';
+export * from './groupEmailInvitationRole';
 export * from './groupInput';
+export * from './groupInvitationToken';
 export * from './groupMember';
 export * from './groupMemberRole';
+export * from './groupMemberRoleUpdate';
+export * from './groupMemberRoleUpdateRole';
+export * from './groupNameUpdate';
 export * from './groupRole';
 export * from './healthStatus';
 export * from './inviteResponse';
@@ -28,9 +37,16 @@ export * from './membership';
 export * from './membershipRole';
 export * from './meResponse';
 export * from './notFoundResponse';
+export * from './profileNameUpdate';
+export * from './savedLocation';
+export * from './savedLocationInput';
+export * from './savedLocationUpdate';
+export * from './sendGroupInvitation201';
+export * from './sendGroupInvitation201Role';
 export * from './species';
 export * from './summary';
 export * from './unauthorizedResponse';
+export * from './updateMyProfile200';
 export * from './uploadedPhotoRemoval';
 export * from './uploadRequest';
 export * from './uploadRequestContentType';

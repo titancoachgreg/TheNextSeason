@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "G6NICvpnpjy_mX_JRJLXe"
+uri = "file://generated-artifacts/invitation-email-preview.html"
+type = "html"
+title = "Group invitation email preview"
+description = "The Next Season Fishing invitation design with sample group details. Preview only—the sample button is not a live invitation."
+logical_id = "b9b68a4b-cd88-43e1-8f49-2877d4744c64"
+content_hash = "sha256:03434a82f03164378005c01301847c5a28d0e1035b1860bea0e57215c7d2f405"
+size = 4804
+mtime_ms = 1792811103108
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f045c930-3e54-4692-ac03-80f5fb943a91/b9b68a4b-cd88-43e1-8f49-2877d4744c64/c1ad09bd-b779-4fd4-8c8b-eaa70813718b"
+storage_version_token = "1792811142115660"
+content_type = "text/html"

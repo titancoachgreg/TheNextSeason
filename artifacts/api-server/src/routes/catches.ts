@@ -38,7 +38,7 @@ router.get("/catches", async (req, res): Promise<void> => {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
-  const context = await findUserGroup(userId);
+  const context = await findUserGroup(userId, req.get("x-fishing-group-id"));
   if (!context) {
     res.status(404).json({ error: "Create or join a fishing group first" });
     return;
@@ -125,7 +125,7 @@ router.post("/catches", async (req, res): Promise<void> => {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
-  const context = await findUserGroup(userId);
+  const context = await findUserGroup(userId, req.get("x-fishing-group-id"));
   if (!context) {
     res.status(404).json({ error: "Create or join a fishing group first" });
     return;
@@ -183,7 +183,7 @@ router.get("/catches/:catchId", async (req, res): Promise<void> => {
     return;
   }
   const userId = getSignedInUserId(req);
-  const context = userId ? await findUserGroup(userId) : null;
+  const context = userId ? await findUserGroup(userId, req.get("x-fishing-group-id")) : null;
   if (!context) {
     res.status(404).json({ error: "Catch not found" });
     return;
@@ -208,7 +208,7 @@ router.patch("/catches/:catchId", async (req, res): Promise<void> => {
     return;
   }
   const userId = getSignedInUserId(req);
-  const context = userId ? await findUserGroup(userId) : null;
+  const context = userId ? await findUserGroup(userId, req.get("x-fishing-group-id")) : null;
   if (!context || !userId) {
     res.status(404).json({ error: "Catch not found" });
     return;
@@ -284,7 +284,7 @@ router.delete("/catches/:catchId", async (req, res): Promise<void> => {
     return;
   }
   const userId = getSignedInUserId(req);
-  const context = userId ? await findUserGroup(userId) : null;
+  const context = userId ? await findUserGroup(userId, req.get("x-fishing-group-id")) : null;
   if (!context || !userId) {
     res.status(404).json({ error: "Catch not found" });
     return;

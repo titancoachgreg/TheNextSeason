@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AcceptGroupInvitation200,
   BadRequestResponse,
   Catch,
   CatchInput,
@@ -32,18 +33,30 @@ import type {
   CatchUpdate,
   Error,
   ForbiddenResponse,
+  GetSummaryParams,
   Group,
+  GroupDeletionInput,
   GroupDetail,
+  GroupEmailInvitation,
   GroupInput,
+  GroupInvitationToken,
+  GroupMemberRoleUpdate,
+  GroupNameUpdate,
   HealthStatus,
   InviteResponse,
   JoinGroupInput,
   ListCatchesParams,
   MeResponse,
   NotFoundResponse,
+  ProfileNameUpdate,
+  SavedLocation,
+  SavedLocationInput,
+  SavedLocationUpdate,
+  SendGroupInvitation201,
   Species,
   Summary,
   UnauthorizedResponse,
+  UpdateMyProfile200,
   UploadRequest,
   UploadResponse,
   UploadedPhotoRemoval
@@ -279,6 +292,359 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+export const getUpdateMyProfileUrl = () => {
+
+
+
+
+  return `/api/me/profile`
+}
+
+/**
+ * @summary Update the signed-in user's fishing display name
+ */
+export const updateMyProfile = async (profileNameUpdate: ProfileNameUpdate, options?: Parameters<typeof customFetch>[1]): Promise<UpdateMyProfile200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<UpdateMyProfile200>(getUpdateMyProfileUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(profileNameUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateMyProfileMutationKey = () => ['updateMyProfile'] as const;
+
+export const getUpdateMyProfileMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyProfile>>, TError,UpdateMyProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMyProfile>>, TError,UpdateMyProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMyProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMyProfile>>, UpdateMyProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMyProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMyProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateMyProfile>>>
+    export type UpdateMyProfileMutationBody = BodyType<ProfileNameUpdate>
+    export type UpdateMyProfileMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse>
+    export type UpdateMyProfileMutationVariables = {data: BodyType<ProfileNameUpdate>}
+
+    /**
+ * @summary Update the signed-in user's fishing display name
+ */
+export const useUpdateMyProfile = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyProfile>>, TError,UpdateMyProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMyProfile>>,
+        TError,
+        UpdateMyProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMyProfileMutationOptions(options), queryClient);
+    }
+
+export const getSendGroupInvitationUrl = () => {
+
+
+
+
+  return `/api/groups/current/invitations`
+}
+
+/**
+ * @summary Email an invitation as a group admin
+ */
+export const sendGroupInvitation = async (groupEmailInvitation: GroupEmailInvitation, options?: Parameters<typeof customFetch>[1]): Promise<SendGroupInvitation201> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SendGroupInvitation201>(getSendGroupInvitationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(groupEmailInvitation)
+  }
+);}
+
+
+
+
+
+export const getSendGroupInvitationMutationKey = () => ['sendGroupInvitation'] as const;
+
+export const getSendGroupInvitationMutationOptions = <TError = ErrorType<BadRequestResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendGroupInvitation>>, TError,SendGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendGroupInvitation>>, TError,SendGroupInvitationMutationVariables, TContext> => {
+
+const mutationKey = getSendGroupInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendGroupInvitation>>, SendGroupInvitationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendGroupInvitation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendGroupInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof sendGroupInvitation>>>
+    export type SendGroupInvitationMutationBody = BodyType<GroupEmailInvitation>
+    export type SendGroupInvitationMutationError = ErrorType<BadRequestResponse | ForbiddenResponse>
+    export type SendGroupInvitationMutationVariables = {data: BodyType<GroupEmailInvitation>}
+
+    /**
+ * @summary Email an invitation as a group admin
+ */
+export const useSendGroupInvitation = <TError = ErrorType<BadRequestResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendGroupInvitation>>, TError,SendGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendGroupInvitation>>,
+        TError,
+        SendGroupInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendGroupInvitationMutationOptions(options), queryClient);
+    }
+
+export const getAcceptGroupInvitationUrl = () => {
+
+
+
+
+  return `/api/groups/invitations/accept`
+}
+
+/**
+ * @summary Accept an unexpired email invitation with the invited account
+ */
+export const acceptGroupInvitation = async (groupInvitationToken: GroupInvitationToken, options?: Parameters<typeof customFetch>[1]): Promise<AcceptGroupInvitation200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AcceptGroupInvitation200>(getAcceptGroupInvitationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(groupInvitationToken)
+  }
+);}
+
+
+
+
+
+export const getAcceptGroupInvitationMutationKey = () => ['acceptGroupInvitation'] as const;
+
+export const getAcceptGroupInvitationMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptGroupInvitation>>, TError,AcceptGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptGroupInvitation>>, TError,AcceptGroupInvitationMutationVariables, TContext> => {
+
+const mutationKey = getAcceptGroupInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptGroupInvitation>>, AcceptGroupInvitationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  acceptGroupInvitation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptGroupInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof acceptGroupInvitation>>>
+    export type AcceptGroupInvitationMutationBody = BodyType<GroupInvitationToken>
+    export type AcceptGroupInvitationMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+    export type AcceptGroupInvitationMutationVariables = {data: BodyType<GroupInvitationToken>}
+
+    /**
+ * @summary Accept an unexpired email invitation with the invited account
+ */
+export const useAcceptGroupInvitation = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptGroupInvitation>>, TError,AcceptGroupInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptGroupInvitation>>,
+        TError,
+        AcceptGroupInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptGroupInvitationMutationOptions(options), queryClient);
+    }
+
+export const getUpdateGroupMemberRoleUrl = (memberId: string,) => {
+
+
+
+
+  return `/api/groups/current/members/${memberId}/role`
+}
+
+/**
+ * @summary Change a member role as an admin without changing the owner or oneself
+ */
+export const updateGroupMemberRole = async (memberId: string,
+    groupMemberRoleUpdate: GroupMemberRoleUpdate, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getUpdateGroupMemberRoleUrl(memberId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(groupMemberRoleUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateGroupMemberRoleMutationKey = () => ['updateGroupMemberRole'] as const;
+
+export const getUpdateGroupMemberRoleMutationOptions = <TError = ErrorType<ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGroupMemberRole>>, TError,UpdateGroupMemberRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGroupMemberRole>>, TError,UpdateGroupMemberRoleMutationVariables, TContext> => {
+
+const mutationKey = getUpdateGroupMemberRoleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGroupMemberRole>>, UpdateGroupMemberRoleMutationVariables> = (props) => {
+          const {memberId,data} = props ?? {};
+
+          return  updateGroupMemberRole(memberId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGroupMemberRoleMutationResult = NonNullable<Awaited<ReturnType<typeof updateGroupMemberRole>>>
+    export type UpdateGroupMemberRoleMutationBody = BodyType<GroupMemberRoleUpdate>
+    export type UpdateGroupMemberRoleMutationError = ErrorType<ForbiddenResponse>
+    export type UpdateGroupMemberRoleMutationVariables = {memberId: string;data: BodyType<GroupMemberRoleUpdate>}
+
+    /**
+ * @summary Change a member role as an admin without changing the owner or oneself
+ */
+export const useUpdateGroupMemberRole = <TError = ErrorType<ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGroupMemberRole>>, TError,UpdateGroupMemberRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateGroupMemberRole>>,
+        TError,
+        UpdateGroupMemberRoleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateGroupMemberRoleMutationOptions(options), queryClient);
+    }
+
 export const getCreateGroupUrl = () => {
 
 
@@ -453,6 +819,182 @@ export const useJoinGroup = <TError = ErrorType<BadRequestResponse | Unauthorize
         TContext
       > => {
       return useMutation(getJoinGroupMutationOptions(options), queryClient);
+    }
+
+export const getRenameCurrentGroupUrl = () => {
+
+
+
+
+  return `/api/groups/current`
+}
+
+/**
+ * @summary Rename the selected group (owner or admin)
+ */
+export const renameCurrentGroup = async (groupNameUpdate: GroupNameUpdate, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getRenameCurrentGroupUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(groupNameUpdate)
+  }
+);}
+
+
+
+
+
+export const getRenameCurrentGroupMutationKey = () => ['renameCurrentGroup'] as const;
+
+export const getRenameCurrentGroupMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameCurrentGroup>>, TError,RenameCurrentGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof renameCurrentGroup>>, TError,RenameCurrentGroupMutationVariables, TContext> => {
+
+const mutationKey = getRenameCurrentGroupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renameCurrentGroup>>, RenameCurrentGroupMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  renameCurrentGroup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenameCurrentGroupMutationResult = NonNullable<Awaited<ReturnType<typeof renameCurrentGroup>>>
+    export type RenameCurrentGroupMutationBody = BodyType<GroupNameUpdate>
+    export type RenameCurrentGroupMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type RenameCurrentGroupMutationVariables = {data: BodyType<GroupNameUpdate>}
+
+    /**
+ * @summary Rename the selected group (owner or admin)
+ */
+export const useRenameCurrentGroup = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameCurrentGroup>>, TError,RenameCurrentGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof renameCurrentGroup>>,
+        TError,
+        RenameCurrentGroupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRenameCurrentGroupMutationOptions(options), queryClient);
+    }
+
+export const getDeleteCurrentGroupUrl = () => {
+
+
+
+
+  return `/api/groups/current`
+}
+
+/**
+ * @summary Permanently delete the selected group and its records (owner only)
+ */
+export const deleteCurrentGroup = async (groupDeletionInput: GroupDeletionInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getDeleteCurrentGroupUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(groupDeletionInput)
+  }
+);}
+
+
+
+
+
+export const getDeleteCurrentGroupMutationKey = () => ['deleteCurrentGroup'] as const;
+
+export const getDeleteCurrentGroupMutationOptions = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentGroup>>, TError,DeleteCurrentGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentGroup>>, TError,DeleteCurrentGroupMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCurrentGroupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCurrentGroup>>, DeleteCurrentGroupMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteCurrentGroup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCurrentGroupMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCurrentGroup>>>
+    export type DeleteCurrentGroupMutationBody = BodyType<GroupDeletionInput>
+    export type DeleteCurrentGroupMutationError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>
+    export type DeleteCurrentGroupMutationVariables = {data: BodyType<GroupDeletionInput>}
+
+    /**
+ * @summary Permanently delete the selected group and its records (owner only)
+ */
+export const useDeleteCurrentGroup = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCurrentGroup>>, TError,DeleteCurrentGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCurrentGroup>>,
+        TError,
+        DeleteCurrentGroupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCurrentGroupMutationOptions(options), queryClient);
     }
 
 export const getGetCurrentGroupUrl = () => {
@@ -1265,20 +1807,27 @@ export const useDeleteCatch = <TError = ErrorType<UnauthorizedResponse | Forbidd
       return useMutation(getDeleteCatchMutationOptions(options), queryClient);
     }
 
-export const getGetSummaryUrl = () => {
+export const getGetSummaryUrl = (params?: GetSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/stats/summary`
+  return stringifiedParams.length > 0 ? `/api/stats/summary?${stringifiedParams}` : `/api/stats/summary`
 }
 
 /**
- * @summary Get current group and signed-in angler statistics
+ * @summary Get selected group and angler statistics
  */
-export const getSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<Summary> => {
+export const getSummary = async (params?: GetSummaryParams, options?: Parameters<typeof customFetch>[1]): Promise<Summary> => {
 
-  return customFetch<Summary>(getGetSummaryUrl(),
+  return customFetch<Summary>(getGetSummaryUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1291,23 +1840,23 @@ export const getSummary = async ( options?: Parameters<typeof customFetch>[1]): 
 
 
 
-export const getGetSummaryQueryKey = () => {
+export const getGetSummaryQueryKey = (params?: GetSummaryParams,) => {
     return [
-    `/api/stats/summary`
+    `/api/stats/summary`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetSummaryQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetSummaryQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSummary>>> = ({ signal }) => getSummary({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSummary>>> = ({ signal }) => getSummary(params, { signal, ...requestOptions });
 
 
 
@@ -1321,7 +1870,7 @@ export type GetSummaryQueryError = ErrorType<UnauthorizedResponse | NotFoundResp
 
 
 export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>> & Pick<
+ params: undefined |  GetSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSummary>>,
           TError,
@@ -1331,7 +1880,7 @@ export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>> & Pick<
+ params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSummary>>,
           TError,
@@ -1341,19 +1890,19 @@ export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Get current group and signed-in angler statistics
+ * @summary Get selected group and angler statistics
  */
 
 export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetSummaryQueryOptions(options)
+  const queryOptions = getGetSummaryQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1365,6 +1914,358 @@ export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TE
 
 
 
+
+export const getListSavedLocationsUrl = () => {
+
+
+
+
+  return `/api/locations`
+}
+
+/**
+ * @summary List saved fishing locations in the selected group
+ */
+export const listSavedLocations = async ( options?: Parameters<typeof customFetch>[1]): Promise<SavedLocation[]> => {
+
+  return customFetch<SavedLocation[]>(getListSavedLocationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSavedLocationsQueryKey = () => {
+    return [
+    `/api/locations`
+    ] as const;
+    }
+
+
+export const getListSavedLocationsQueryOptions = <TData = Awaited<ReturnType<typeof listSavedLocations>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedLocations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSavedLocationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSavedLocations>>> = ({ signal }) => listSavedLocations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSavedLocations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSavedLocationsQueryResult = NonNullable<Awaited<ReturnType<typeof listSavedLocations>>>
+export type ListSavedLocationsQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+
+
+export function useListSavedLocations<TData = Awaited<ReturnType<typeof listSavedLocations>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedLocations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSavedLocations>>,
+          TError,
+          Awaited<ReturnType<typeof listSavedLocations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSavedLocations<TData = Awaited<ReturnType<typeof listSavedLocations>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedLocations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSavedLocations>>,
+          TError,
+          Awaited<ReturnType<typeof listSavedLocations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSavedLocations<TData = Awaited<ReturnType<typeof listSavedLocations>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedLocations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List saved fishing locations in the selected group
+ */
+
+export function useListSavedLocations<TData = Awaited<ReturnType<typeof listSavedLocations>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedLocations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSavedLocationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSavedLocationUrl = () => {
+
+
+
+
+  return `/api/locations`
+}
+
+/**
+ * @summary Save a named fishing location in the current group
+ */
+export const createSavedLocation = async (savedLocationInput: SavedLocationInput, options?: Parameters<typeof customFetch>[1]): Promise<SavedLocation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SavedLocation>(getCreateSavedLocationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(savedLocationInput)
+  }
+);}
+
+
+
+
+
+export const getCreateSavedLocationMutationKey = () => ['createSavedLocation'] as const;
+
+export const getCreateSavedLocationMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedLocation>>, TError,CreateSavedLocationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSavedLocation>>, TError,CreateSavedLocationMutationVariables, TContext> => {
+
+const mutationKey = getCreateSavedLocationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSavedLocation>>, CreateSavedLocationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSavedLocation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSavedLocationMutationResult = NonNullable<Awaited<ReturnType<typeof createSavedLocation>>>
+    export type CreateSavedLocationMutationBody = BodyType<SavedLocationInput>
+    export type CreateSavedLocationMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+    export type CreateSavedLocationMutationVariables = {data: BodyType<SavedLocationInput>}
+
+    /**
+ * @summary Save a named fishing location in the current group
+ */
+export const useCreateSavedLocation = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedLocation>>, TError,CreateSavedLocationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSavedLocation>>,
+        TError,
+        CreateSavedLocationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSavedLocationMutationOptions(options), queryClient);
+    }
+
+export const getUpdateSavedLocationUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/locations/${locationId}`
+}
+
+/**
+ * @summary Edit a saved location (creator or group admin)
+ */
+export const updateSavedLocation = async (locationId: string,
+    savedLocationUpdate: SavedLocationUpdate, options?: Parameters<typeof customFetch>[1]): Promise<SavedLocation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SavedLocation>(getUpdateSavedLocationUrl(locationId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(savedLocationUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateSavedLocationMutationKey = () => ['updateSavedLocation'] as const;
+
+export const getUpdateSavedLocationMutationOptions = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedLocation>>, TError,UpdateSavedLocationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSavedLocation>>, TError,UpdateSavedLocationMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSavedLocationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSavedLocation>>, UpdateSavedLocationMutationVariables> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  updateSavedLocation(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSavedLocationMutationResult = NonNullable<Awaited<ReturnType<typeof updateSavedLocation>>>
+    export type UpdateSavedLocationMutationBody = BodyType<SavedLocationUpdate>
+    export type UpdateSavedLocationMutationError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>
+    export type UpdateSavedLocationMutationVariables = {locationId: string;data: BodyType<SavedLocationUpdate>}
+
+    /**
+ * @summary Edit a saved location (creator or group admin)
+ */
+export const useUpdateSavedLocation = <TError = ErrorType<BadRequestResponse | ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedLocation>>, TError,UpdateSavedLocationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSavedLocation>>,
+        TError,
+        UpdateSavedLocationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSavedLocationMutationOptions(options), queryClient);
+    }
+
+export const getDeleteSavedLocationUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/locations/${locationId}`
+}
+
+/**
+ * @summary Remove a saved location (creator or group admin)
+ */
+export const deleteSavedLocation = async (locationId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteSavedLocationUrl(locationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSavedLocationMutationKey = () => ['deleteSavedLocation'] as const;
+
+export const getDeleteSavedLocationMutationOptions = <TError = ErrorType<ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedLocation>>, TError,DeleteSavedLocationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSavedLocation>>, TError,DeleteSavedLocationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSavedLocationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSavedLocation>>, DeleteSavedLocationMutationVariables> = (props) => {
+          const {locationId} = props ?? {};
+
+          return  deleteSavedLocation(locationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSavedLocationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSavedLocation>>>
+
+    export type DeleteSavedLocationMutationError = ErrorType<ForbiddenResponse | NotFoundResponse>
+    export type DeleteSavedLocationMutationVariables = {locationId: string}
+
+    /**
+ * @summary Remove a saved location (creator or group admin)
+ */
+export const useDeleteSavedLocation = <TError = ErrorType<ForbiddenResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedLocation>>, TError,DeleteSavedLocationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSavedLocation>>,
+        TError,
+        DeleteSavedLocationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSavedLocationMutationOptions(options), queryClient);
+    }
 
 export const getRequestUploadUrlUrl = () => {
 

@@ -40,6 +40,104 @@ paths:
                 $ref: "#/components/schemas/MeResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /me/profile:
+    patch:
+      operationId: updateMyProfile
+      tags: [fishing]
+      summary: Update the signed-in user's fishing display name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileNameUpdate"
+      responses:
+        "200":
+          description: Updated display name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [displayName]
+                properties:
+                  displayName: { type: string }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /groups/current/invitations:
+    post:
+      operationId: sendGroupInvitation
+      tags: [fishing]
+      summary: Email an invitation as a group admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupEmailInvitation"
+      responses:
+        "201":
+          description: Invitation sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email, role, expiresAt]
+                properties:
+                  email: { type: string }
+                  role: { type: string, enum: [member, admin] }
+                  expiresAt: { type: string, format: date-time }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /groups/invitations/accept:
+    post:
+      operationId: acceptGroupInvitation
+      tags: [fishing]
+      summary: Accept an unexpired email invitation with the invited account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupInvitationToken"
+      responses:
+        "200":
+          description: Group joined
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groupId]
+                properties:
+                  groupId: { type: string, format: uuid }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /groups/current/members/{memberId}/role:
+    patch:
+      operationId: updateGroupMemberRole
+      tags: [fishing]
+      summary: Change a member role as an admin without changing the owner or oneself
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupMemberRoleUpdate"
+      responses:
+        "204":
+          description: Role updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /groups:
     post:
       operationId: createGroup
@@ -87,6 +185,44 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
   /groups/current:
+    patch:
+      operationId: renameCurrentGroup
+      tags: [fishing]
+      summary: Rename the selected group (owner or admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupNameUpdate" }
+      responses:
+        "204":
+          description: Group renamed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteCurrentGroup
+      tags: [fishing]
+      summary: Permanently delete the selected group and its records (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupDeletionInput" }
+      responses:
+        "204":
+          description: Group and its records deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     get:
       operationId: getCurrentGroup
       tags: [fishing]
@@ -289,7 +425,13 @@ paths:
     get:
       operationId: getSummary
       tags: [fishing]
-      summary: Get current group and signed-in angler statistics
+      summary: Get selected group and angler statistics
+      parameters:
+        - in: query
+          name: anglerUserId
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Catch totals and personal bests
@@ -299,6 +441,82 @@ paths:
                 $ref: "#/components/schemas/Summary"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /locations:
+    get:
+      operationId: listSavedLocations
+      tags: [fishing]
+      summary: List saved fishing locations in the selected group
+      responses:
+        "200":
+          description: Saved locations in the current group
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SavedLocation" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createSavedLocation
+      tags: [fishing]
+      summary: Save a named fishing location in the current group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SavedLocationInput" }
+      responses:
+        "201":
+          description: Saved location
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedLocation" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /locations/{locationId}:
+    parameters:
+      - in: path
+        name: locationId
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updateSavedLocation
+      tags: [fishing]
+      summary: Edit a saved location (creator or group admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SavedLocationUpdate" }
+      responses:
+        "200":
+          description: Updated location
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedLocation" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteSavedLocation
+      tags: [fishing]
+      summary: Remove a saved location (creator or group admin)
+      responses:
+        "204":
+          description: Location removed
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
   /storage/uploads/request-url:
@@ -352,6 +570,68 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
 components:
   schemas:
+    GroupNameUpdate:
+      type: object
+      required: [groupId, name]
+      properties:
+        groupId: { type: string, format: uuid }
+        name: { type: string, minLength: 2, maxLength: 80 }
+    GroupDeletionInput:
+      type: object
+      required: [groupId, confirmationName]
+      properties:
+        groupId: { type: string, format: uuid }
+        confirmationName: { type: string, minLength: 2, maxLength: 80 }
+    ProfileNameUpdate:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 2, maxLength: 80 }
+    GroupEmailInvitation:
+      type: object
+      required: [email, role]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        role: { type: string, enum: [member, admin] }
+    GroupInvitationToken:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 1, maxLength: 200 }
+    GroupMemberRoleUpdate:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [member, admin] }
+    SavedLocation:
+      type: object
+      required: [id, groupId, name, notes, latitude, longitude, createdByUserId, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        name: { type: string }
+        notes: { type: ["string", "null"] }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        createdByUserId: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SavedLocationInput:
+      type: object
+      required: [name, latitude, longitude]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+        notes: { type: ["string", "null"], maxLength: 500 }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+    SavedLocationUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+        notes: { type: ["string", "null"], maxLength: 500 }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
     HealthStatus:
       type: object
       properties:

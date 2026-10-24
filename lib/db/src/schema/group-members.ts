@@ -15,7 +15,6 @@ export const fishingGroupMembersTable = pgTable(
   },
   (table) => [
     uniqueIndex("fishing_group_members_group_user_unique").on(table.groupId, table.userId),
-    uniqueIndex("fishing_group_members_user_unique").on(table.userId),
   ],
 );
 

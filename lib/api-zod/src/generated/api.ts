@@ -36,6 +36,72 @@ export const GetMeResponse = zod.object({
 
 
 /**
+ * @summary Update the signed-in user's fishing display name
+ */
+export const updateMyProfileBodyDisplayNameMin = 2;
+export const updateMyProfileBodyDisplayNameMax = 80;
+
+
+
+export const UpdateMyProfileBody = zod.object({
+  "displayName": zod.string().min(updateMyProfileBodyDisplayNameMin).max(updateMyProfileBodyDisplayNameMax)
+})
+
+export const UpdateMyProfileResponse = zod.object({
+  "displayName": zod.string()
+})
+
+
+/**
+ * @summary Email an invitation as a group admin
+ */
+export const sendGroupInvitationBodyEmailMax = 254;
+
+
+
+export const SendGroupInvitationBody = zod.object({
+  "email": zod.string().email().max(sendGroupInvitationBodyEmailMax),
+  "role": zod.enum(['member', 'admin'])
+})
+
+export const SendGroupInvitationResponse = zod.object({
+  "email": zod.string(),
+  "role": zod.enum(['member', 'admin']),
+  "expiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Accept an unexpired email invitation with the invited account
+ */
+export const acceptGroupInvitationBodyTokenMax = 200;
+
+
+
+export const AcceptGroupInvitationBody = zod.object({
+  "token": zod.string().min(1).max(acceptGroupInvitationBodyTokenMax)
+})
+
+export const AcceptGroupInvitationResponse = zod.object({
+  "groupId": zod.string().uuid()
+})
+
+
+/**
+ * @summary Change a member role as an admin without changing the owner or oneself
+ */
+export const UpdateGroupMemberRoleParams = zod.object({
+  "memberId": zod.coerce.string()
+})
+
+export const UpdateGroupMemberRoleBody = zod.object({
+  "role": zod.enum(['member', 'admin'])
+})
+
+export const UpdateGroupMemberRoleResponse = zod.void()
+
+
+/**
  * @summary Create a fishing group
  */
 export const createGroupBodyNameMin = 2;
@@ -75,6 +141,38 @@ export const JoinGroupResponse = zod.object({
   "role": zod.enum(['owner', 'admin', 'member']),
   "createdAt": zod.coerce.date()
 })
+
+
+/**
+ * @summary Rename the selected group (owner or admin)
+ */
+export const renameCurrentGroupBodyNameMin = 2;
+export const renameCurrentGroupBodyNameMax = 80;
+
+
+
+export const RenameCurrentGroupBody = zod.object({
+  "groupId": zod.string().uuid(),
+  "name": zod.string().min(renameCurrentGroupBodyNameMin).max(renameCurrentGroupBodyNameMax)
+})
+
+export const RenameCurrentGroupResponse = zod.void()
+
+
+/**
+ * @summary Permanently delete the selected group and its records (owner only)
+ */
+export const deleteCurrentGroupBodyConfirmationNameMin = 2;
+export const deleteCurrentGroupBodyConfirmationNameMax = 80;
+
+
+
+export const DeleteCurrentGroupBody = zod.object({
+  "groupId": zod.string().uuid(),
+  "confirmationName": zod.string().min(deleteCurrentGroupBodyConfirmationNameMin).max(deleteCurrentGroupBodyConfirmationNameMax)
+})
+
+export const DeleteCurrentGroupResponse = zod.void()
 
 
 /**
@@ -349,8 +447,12 @@ export const DeleteCatchResponse = zod.void()
 
 
 /**
- * @summary Get current group and signed-in angler statistics
+ * @summary Get selected group and angler statistics
  */
+export const GetSummaryQueryParams = zod.object({
+  "anglerUserId": zod.coerce.string().optional()
+})
+
 export const GetSummaryResponse = zod.object({
   "totalCatches": zod.number().int(),
   "speciesCount": zod.number().int(),
@@ -401,6 +503,133 @@ export const GetSummaryResponse = zod.object({
 }),zod.null()]),
   "personalCatchCount": zod.number().int()
 })
+
+
+/**
+ * @summary List saved fishing locations in the selected group
+ */
+export const listSavedLocationsResponseLatitudeMin = -90;
+export const listSavedLocationsResponseLatitudeMax = 90;
+
+export const listSavedLocationsResponseLongitudeMin = -180;
+export const listSavedLocationsResponseLongitudeMax = 180;
+
+
+
+export const ListSavedLocationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "groupId": zod.string().uuid(),
+  "name": zod.string(),
+  "notes": zod.string().nullable(),
+  "latitude": zod.number().min(listSavedLocationsResponseLatitudeMin).max(listSavedLocationsResponseLatitudeMax),
+  "longitude": zod.number().min(listSavedLocationsResponseLongitudeMin).max(listSavedLocationsResponseLongitudeMax),
+  "createdByUserId": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListSavedLocationsResponse = zod.array(ListSavedLocationsResponseItem)
+
+
+/**
+ * @summary Save a named fishing location in the current group
+ */
+export const createSavedLocationBodyNameMin = 2;
+export const createSavedLocationBodyNameMax = 80;
+
+export const createSavedLocationBodyNotesMax = 500;
+
+export const createSavedLocationBodyLatitudeMin = -90;
+export const createSavedLocationBodyLatitudeMax = 90;
+
+export const createSavedLocationBodyLongitudeMin = -180;
+export const createSavedLocationBodyLongitudeMax = 180;
+
+
+
+export const CreateSavedLocationBody = zod.object({
+  "name": zod.string().min(createSavedLocationBodyNameMin).max(createSavedLocationBodyNameMax),
+  "notes": zod.string().max(createSavedLocationBodyNotesMax).nullish(),
+  "latitude": zod.number().min(createSavedLocationBodyLatitudeMin).max(createSavedLocationBodyLatitudeMax),
+  "longitude": zod.number().min(createSavedLocationBodyLongitudeMin).max(createSavedLocationBodyLongitudeMax)
+})
+
+export const createSavedLocationResponseLatitudeMin = -90;
+export const createSavedLocationResponseLatitudeMax = 90;
+
+export const createSavedLocationResponseLongitudeMin = -180;
+export const createSavedLocationResponseLongitudeMax = 180;
+
+
+
+export const CreateSavedLocationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "groupId": zod.string().uuid(),
+  "name": zod.string(),
+  "notes": zod.string().nullable(),
+  "latitude": zod.number().min(createSavedLocationResponseLatitudeMin).max(createSavedLocationResponseLatitudeMax),
+  "longitude": zod.number().min(createSavedLocationResponseLongitudeMin).max(createSavedLocationResponseLongitudeMax),
+  "createdByUserId": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Edit a saved location (creator or group admin)
+ */
+export const UpdateSavedLocationParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const updateSavedLocationBodyNameMin = 2;
+export const updateSavedLocationBodyNameMax = 80;
+
+export const updateSavedLocationBodyNotesMax = 500;
+
+export const updateSavedLocationBodyLatitudeMin = -90;
+export const updateSavedLocationBodyLatitudeMax = 90;
+
+export const updateSavedLocationBodyLongitudeMin = -180;
+export const updateSavedLocationBodyLongitudeMax = 180;
+
+
+
+export const UpdateSavedLocationBody = zod.object({
+  "name": zod.string().min(updateSavedLocationBodyNameMin).max(updateSavedLocationBodyNameMax).optional(),
+  "notes": zod.string().max(updateSavedLocationBodyNotesMax).nullish(),
+  "latitude": zod.number().min(updateSavedLocationBodyLatitudeMin).max(updateSavedLocationBodyLatitudeMax).optional(),
+  "longitude": zod.number().min(updateSavedLocationBodyLongitudeMin).max(updateSavedLocationBodyLongitudeMax).optional()
+})
+
+export const updateSavedLocationResponseLatitudeMin = -90;
+export const updateSavedLocationResponseLatitudeMax = 90;
+
+export const updateSavedLocationResponseLongitudeMin = -180;
+export const updateSavedLocationResponseLongitudeMax = 180;
+
+
+
+export const UpdateSavedLocationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "groupId": zod.string().uuid(),
+  "name": zod.string(),
+  "notes": zod.string().nullable(),
+  "latitude": zod.number().min(updateSavedLocationResponseLatitudeMin).max(updateSavedLocationResponseLatitudeMax),
+  "longitude": zod.number().min(updateSavedLocationResponseLongitudeMin).max(updateSavedLocationResponseLongitudeMax),
+  "createdByUserId": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Remove a saved location (creator or group admin)
+ */
+export const DeleteSavedLocationParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const DeleteSavedLocationResponse = zod.void()
 
 
 /**

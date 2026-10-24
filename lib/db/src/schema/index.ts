@@ -23,3 +23,5 @@ export * from "./group-members";
 export * from "./species";
 export * from "./trips";
 export * from "./catches";
+export * from "./group-invitations";
+export * from "./saved-locations";

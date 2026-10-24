@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { and, eq } from "drizzle-orm";
 import { DeleteUploadedPhotoBody, RequestUploadUrlBody, RequestUploadUrlResponse } from "@workspace/api-zod";
 import { Router, type IRouter } from "express";
-import { db, fishingCatchesTable } from "@workspace/db";
+import { db, fishingCatchesTable, fishingGroupMembersTable } from "@workspace/db";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { findUserGroup, getSignedInUserId } from "../lib/fishingContext";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -18,7 +18,7 @@ router.post("/storage/uploads/request-url", async (req, res): Promise<void> => {
     return;
   }
   const userId = getSignedInUserId(req);
-  const context = userId ? await findUserGroup(userId) : null;
+  const context = userId ? await findUserGroup(userId, req.get("x-fishing-group-id")) : null;
   if (!context || !userId) {
     res.status(404).json({ error: "Create or join a fishing group first" });
     return;
@@ -49,7 +49,7 @@ router.delete("/storage/uploads", async (req, res): Promise<void> => {
   }
 
   const userId = getSignedInUserId(req);
-  const context = userId ? await findUserGroup(userId) : null;
+  const context = userId ? await findUserGroup(userId, req.get("x-fishing-group-id")) : null;
   if (!context || !userId) {
     res.status(404).json({ error: "Photo not found" });
     return;
@@ -135,8 +135,7 @@ router.delete("/storage/uploads", async (req, res): Promise<void> => {
 
 router.get("/storage/objects/*path", async (req, res): Promise<void> => {
   const userId = getSignedInUserId(req);
-  const context = userId ? await findUserGroup(userId) : null;
-  if (!context) {
+  if (!userId) {
     res.status(404).json({ error: "Object not found" });
     return;
   }
@@ -147,9 +146,10 @@ router.get("/storage/objects/*path", async (req, res): Promise<void> => {
   const [catchRecord] = await db
     .select({ id: fishingCatchesTable.id })
     .from(fishingCatchesTable)
+    .innerJoin(fishingGroupMembersTable, eq(fishingGroupMembersTable.groupId, fishingCatchesTable.groupId))
     .where(
       and(
-        eq(fishingCatchesTable.groupId, context.group.id),
+        eq(fishingGroupMembersTable.userId, userId),
         eq(fishingCatchesTable.photoPath, objectPath),
       ),
     )

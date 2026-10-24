@@ -5,6 +5,133 @@
  * Private fishing logbook API for Smith Mountain Lake groups
  * OpenAPI spec version: 0.1.0
  */
+export interface GroupNameUpdate {
+  groupId: string;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  name: string;
+}
+
+export interface GroupDeletionInput {
+  groupId: string;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  confirmationName: string;
+}
+
+export interface ProfileNameUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  displayName: string;
+}
+
+export type GroupEmailInvitationRole = typeof GroupEmailInvitationRole[keyof typeof GroupEmailInvitationRole];
+
+
+export const GroupEmailInvitationRole = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export interface GroupEmailInvitation {
+  /** @maxLength 254 */
+  email: string;
+  role: GroupEmailInvitationRole;
+}
+
+export interface GroupInvitationToken {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  token: string;
+}
+
+export type GroupMemberRoleUpdateRole = typeof GroupMemberRoleUpdateRole[keyof typeof GroupMemberRoleUpdateRole];
+
+
+export const GroupMemberRoleUpdateRole = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export interface GroupMemberRoleUpdate {
+  role: GroupMemberRoleUpdateRole;
+}
+
+export interface SavedLocation {
+  id: string;
+  groupId: string;
+  name: string;
+  /** @nullable */
+  notes: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude: number;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavedLocationInput {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  name: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  notes?: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude: number;
+}
+
+export interface SavedLocationUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  name?: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  notes?: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude?: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude?: number;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -342,6 +469,28 @@ export type ForbiddenResponse = Error;
  */
 export type NotFoundResponse = Error;
 
+export type UpdateMyProfile200 = {
+  displayName: string;
+};
+
+export type SendGroupInvitation201Role = typeof SendGroupInvitation201Role[keyof typeof SendGroupInvitation201Role];
+
+
+export const SendGroupInvitation201Role = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export type SendGroupInvitation201 = {
+  email: string;
+  role: SendGroupInvitation201Role;
+  expiresAt: string;
+};
+
+export type AcceptGroupInvitation200 = {
+  groupId: string;
+};
+
 export type ListCatchesParams = {
 speciesId?: string;
 anglerUserId?: string;
@@ -356,5 +505,9 @@ limit?: number;
  * @minimum 0
  */
 offset?: number;
+};
+
+export type GetSummaryParams = {
+anglerUserId?: string;
 };
 
