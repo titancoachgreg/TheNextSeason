@@ -15,7 +15,7 @@ import { UserTimeZoneProvider, useUserTimeZone } from "@/components/UserTimeZone
 import { CatchTimeline } from "@/components/CatchTimeline";
 import { accountDate, localDateTimeToIso, localDateTimeValue } from "@/lib/timeZone";
 import { getFishLoggedOnSpot, getNearbyFish } from "@/lib/savedSpotFish";
-import { savedSpotCatchRefreshOptions } from "@/lib/catchQueryInvalidation";
+import { clearGroupSwitchQueryCache, savedSpotCatchRefreshOptions } from "@/lib/catchQueryInvalidation";
 import { createCatchMutationSuccessCallbacks } from "@/lib/catchMutationSuccessCallbacks";
 import { GroupMapRequirement } from "@/components/AccountAndGroups";
 import { pendingInvitationKey, resolvePendingInvitation } from "@/lib/invitationContext";
@@ -147,7 +147,7 @@ function GroupSelectionPage() {
   if(me.isError)return <Shell title="My groups" showLogActions={false}><section className="groups-home-card"><Notice kind="error">Couldn’t load your groups. <button type="button" className="account-link" onClick={()=>void me.refetch()}>Try again</button></Notice></section></Shell>;
   const groups=me.data?.groups??[];
   if(!groups.length)return <Redirect to="/group/setup"/>;
-  const openGroup=(groupId:string)=>{localStorage.setItem(activeGroupKey,groupId);queryClient.clear();window.location.assign(`${basePath}/map`)};
+  const openGroup=(groupId:string)=>{localStorage.setItem(activeGroupKey,groupId);clearGroupSwitchQueryCache(queryClient);window.location.assign(`${basePath}/map`)};
   return <Shell title="My groups" showLogActions={false}>
     <section className="groups-home-card" aria-labelledby="groups-home-title">
       <div className="kicker">YOUR FISHING CREWS</div><h1 id="groups-home-title">Choose a group</h1><p className="groups-home-description">Open the logbook for the crew you’re fishing with.</p>

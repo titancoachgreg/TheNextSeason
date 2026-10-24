@@ -3,8 +3,16 @@ import test from "node:test";
 
 // Query observers disable interval timers in Node unless the runtime looks browser-like.
 globalThis.window = {};
-const { savedSpotCatchRefreshOptions } = await import("./catchQueryInvalidation.ts");
+const {
+  clearGroupSwitchQueryCache,
+  savedSpotCatchRefreshOptions,
+} = await import("./catchQueryInvalidation.ts");
 const { QueryClient, QueryObserver } = await import("@tanstack/react-query");
+const {
+  getGetCatchTimelineQueryKey,
+  getGetSummaryQueryKey,
+  getListCatchesQueryKey,
+} = await import("@workspace/api-client-react");
 
 function waitForData(observer, predicate, message) {
   const current = observer.getCurrentResult();
@@ -23,6 +31,50 @@ function waitForData(observer, predicate, message) {
     });
   });
 }
+
+test("switching groups clears cached catches and summaries before fetching the next group's data", async () => {
+  const client = new QueryClient();
+  const catchKey = getListCatchesQueryKey({ limit: 200 });
+  const summaryKey = getGetSummaryQueryKey();
+  const timelineKey = getGetCatchTimelineQueryKey();
+  const previousCatches = [{ id: "group-a-catch", quantity: 4 }];
+
+  client.setQueryData(catchKey, { catches: previousCatches, total: 1 });
+  client.setQueryData(summaryKey, { totalCatches: 4, anglerCount: 1 });
+  client.setQueryData(timelineKey, [{ month: "June", total: 4 }]);
+
+  const activeGroupId = "group-b";
+  clearGroupSwitchQueryCache(client);
+
+  assert.equal(client.getQueryData(catchKey), undefined, "previous group's catches must be removed before loading");
+  assert.equal(client.getQueryData(summaryKey), undefined, "previous group's totals must be removed before loading");
+  assert.equal(client.getQueryData(timelineKey), undefined, "previous group's timeline must be removed before loading");
+
+  const observer = new QueryObserver(client, {
+    queryKey: catchKey,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => ({
+      catches: [{ id: `${activeGroupId}-catch`, quantity: 2 }],
+      total: 1,
+    }),
+  });
+  const unsubscribe = observer.subscribe(() => {});
+
+  try {
+    const nextGroupData = await waitForData(
+      observer,
+      data => data?.catches?.length === 1,
+      "new group's catches",
+    );
+    assert.deepEqual(nextGroupData.catches, [{ id: "group-b-catch", quantity: 2 }]);
+    assert.notDeepEqual(nextGroupData.catches, previousCatches);
+  } finally {
+    unsubscribe();
+    observer.destroy();
+    client.clear();
+  }
+});
 
 test("independent group query clients poll catch changes and recover after a temporary failure", async () => {
   const groupId = "group-a";

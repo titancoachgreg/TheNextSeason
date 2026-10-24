@@ -7,8 +7,13 @@ import {
 } from "@workspace/api-client-react";
 
 type CatchQueryClient = Pick<QueryClient, "invalidateQueries">;
+type GroupSwitchQueryClient = Pick<QueryClient, "clear">;
 
 export const SAVED_SPOT_CATCH_REFRESH_INTERVAL_MS = 15_000;
+
+export function clearGroupSwitchQueryCache(queryClient: GroupSwitchQueryClient): void {
+  queryClient.clear();
+}
 
 export function savedSpotCatchRefreshOptions(interval = SAVED_SPOT_CATCH_REFRESH_INTERVAL_MS) {
   return {
