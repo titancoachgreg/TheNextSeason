@@ -17,6 +17,7 @@ import { accountDate, localDateTimeToIso, localDateTimeValue } from "@/lib/timeZ
 import { getFishLoggedOnSpot, getNearbyFish } from "@/lib/savedSpotFish";
 import { catchHistoryRefreshOptions, clearGroupSwitchQueryCache, savedSpotCatchRefreshOptions } from "@/lib/catchQueryInvalidation";
 import { createCatchMutationSuccessCallbacks } from "@/lib/catchMutationSuccessCallbacks";
+import { catchDraftStorageKey, hasUnassignedLegacyCatchDraft, quarantineLegacyCatchDraft } from "@/lib/catchDraftStorage";
 import { GroupMapRequirement } from "@/components/AccountAndGroups";
 import { pendingInvitationKey, resolvePendingInvitation } from "@/lib/invitationContext";
 import "./savedSpotFish.css";
@@ -71,7 +72,6 @@ type CatchDraft = { quantity:string; speciesId:string; caughtAt:string; timeZone
 type SplitFishDraft = { weightLb:string; lengthIn:string; girthIn:string };
 const emptySplitFish = ():SplitFishDraft => ({weightLb:"",lengthIn:"",girthIn:""});
 const blankDraft: CatchDraft = { quantity:"1", speciesId:"", caughtAt:"", latitude:"", longitude:"", savedLocationId:"", weightLb:"", lengthIn:"", girthIn:"", baitOrLure:"", technique:"", notes:"", catchAndRelease:true, photoPath:"" };
-const draftKey = "sml-catch-draft";
 const valueOrDash = (v:number|null|undefined,unit:string) => v == null ? "—" : `${v} ${unit}`;
 const fishCount = (catches:CatchRecord[]) => catches.reduce((sum, item) => sum + item.quantity, 0);
 const fishLabel = (quantity:number) => `${quantity} fish`;
@@ -300,11 +300,11 @@ function MapPage() {
   </Shell>;
 }
 
-function CatchForm({initial,onSave,saveLabel,loading,catchId}:{initial?:CatchDraft;onSave:(draft:CatchDraft)=>void;saveLabel:string;loading:boolean;catchId?:string}) {
+function CatchForm({initial,onSave,saveLabel,loading,catchId,groupId}:{initial?:CatchDraft;onSave:(draft:CatchDraft)=>void;saveLabel:string;loading:boolean;catchId?:string;groupId?:string}) {
   const timeZone=useUserTimeZone();const [timeError,setTimeError]=useState("");
-  const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});const savedLocations=useListSavedLocations();const [draft,setDraft]=useState<CatchDraft>(()=>{if(initial)return initial;let saved:Partial<CatchDraft>|null=null;try{saved=JSON.parse(localStorage.getItem(draftKey)||"null")}catch{}return {...blankDraft,caughtAt:localDateTimeValue(new Date(),timeZone),...saved,timeZone:saved?.timeZone??timeZone}});
+  const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});const savedLocations=useListSavedLocations();const [draft,setDraft]=useState<CatchDraft>(()=>{if(initial)return initial;let saved:Partial<CatchDraft>|null=null;try{if(groupId)saved=JSON.parse(localStorage.getItem(catchDraftStorageKey(groupId))||"null")}catch{}return {...blankDraft,caughtAt:localDateTimeValue(new Date(),timeZone),...saved,timeZone:saved?.timeZone??timeZone}});
   const [uploading,setUploading]=useState(false);const [removingPhoto,setRemovingPhoto]=useState(false);const [photoPreviewUrl,setPhotoPreviewUrl]=useState<string|null>(null);const [photoError,setPhotoError]=useState("");const [mapExpanded,setMapExpanded]=useState(false);const [locating,setLocating]=useState(false);const [locationError,setLocationError]=useState("");const requestUpload=useRequestUploadUrl();const deleteUploadedPhoto=useDeleteUploadedPhoto();
-  useEffect(()=>{if(!initial)localStorage.setItem(draftKey,JSON.stringify(draft))},[draft,initial]);
+  useEffect(()=>{if(!initial&&groupId)localStorage.setItem(catchDraftStorageKey(groupId),JSON.stringify(draft))},[draft,initial,groupId]);
   useEffect(()=>()=>{if(photoPreviewUrl)URL.revokeObjectURL(photoPreviewUrl)},[photoPreviewUrl]);
   const set=(key:keyof CatchDraft,value:string|boolean)=>setDraft(d=>({...d,[key]:value}));
   const selectedPin=draft.latitude&&draft.longitude?{lat:Number(draft.latitude),lng:Number(draft.longitude)}:undefined;
@@ -344,9 +344,10 @@ function CatchForm({initial,onSave,saveLabel,loading,catchId}:{initial?:CatchDra
   </form>;
 }
 function CatchNew() {
-  const [location,setLocation]=useLocation();const create=useCreateCatch();const {data:me}=useGetMe();const catchSuccess=createCatchMutationSuccessCallbacks(queryClient);
-  const save=(d:CatchDraft)=>{create.mutate({data:{quantity:Number(d.quantity),speciesId:d.speciesId,anglerUserId:me?.user.id??"",caughtAt:localDateTimeToIso(d.caughtAt,d.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone),latitude:d.latitude?Number(d.latitude):null,longitude:d.longitude?Number(d.longitude):null,savedLocationId:d.savedLocationId||null,weightLb:d.weightLb?Number(d.weightLb):null,lengthIn:d.lengthIn?Number(d.lengthIn):null,girthIn:d.girthIn?Number(d.girthIn):null,baitOrLure:d.baitOrLure||null,technique:d.technique||null,notes:d.notes||null,catchAndRelease:d.catchAndRelease,photoPath:d.photoPath||null}},{onSuccess:catchSuccess.create<{id:string}>(async c=>{localStorage.removeItem(draftKey);setLocation(`/catch/${c.id}`)})})};
-  return <Shell title="Log a catch"><Link href="/map" className="back-link"><ArrowLeft size={16}/> Back to the lake</Link><PageHeader kicker="THE QUICK LOG" title="Log a catch" description="A few details now. A story for later."/><div className="quick-entry-layout"><div className="quick-form-card"><CatchForm onSave={save} saveLabel="Save catch" loading={create.isPending}/></div><aside className="entry-aside"><div className="aside-quote"><span>“</span><p>The best catches are the ones you can still argue about years later.</p><small>KEEP THE DETAILS</small></div><div className="aside-note"><ShieldCheck/><div><strong>Just for your crew</strong><p>Your catches and locations are only shared with your group.</p></div></div><div className="aside-note"><Waves/><div><strong>Low signal? No problem.</strong><p>Your unfinished log stays saved on this device until you’re ready.</p></div></div></aside></div>{create.isError&&<Notice kind="error">Catch didn’t save. Your draft is safe—check your connection and try again.</Notice>}</Shell>;
+  const [location,setLocation]=useLocation();const create=useCreateCatch();const {data:me}=useGetMe();const group=useGetCurrentGroup();const catchSuccess=createCatchMutationSuccessCallbacks(queryClient);const [hasLegacyDraft,setHasLegacyDraft]=useState(false);
+  useEffect(()=>{quarantineLegacyCatchDraft(localStorage);setHasLegacyDraft(hasUnassignedLegacyCatchDraft(localStorage))},[]);
+  const save=(d:CatchDraft)=>{const groupId=group.data?.id;if(!groupId)return;create.mutate({data:{quantity:Number(d.quantity),speciesId:d.speciesId,anglerUserId:me?.user.id??"",caughtAt:localDateTimeToIso(d.caughtAt,d.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone),latitude:d.latitude?Number(d.latitude):null,longitude:d.longitude?Number(d.longitude):null,savedLocationId:d.savedLocationId||null,weightLb:d.weightLb?Number(d.weightLb):null,lengthIn:d.lengthIn?Number(d.lengthIn):null,girthIn:d.girthIn?Number(d.girthIn):null,baitOrLure:d.baitOrLure||null,technique:d.technique||null,notes:d.notes||null,catchAndRelease:d.catchAndRelease,photoPath:d.photoPath||null}},{onSuccess:catchSuccess.create<{id:string}>(async c=>{localStorage.removeItem(catchDraftStorageKey(groupId));setLocation(`/catch/${c.id}`)})})};
+  return <Shell title="Log a catch"><Link href="/map" className="back-link"><ArrowLeft size={16}/> Back to the lake</Link><PageHeader kicker="THE QUICK LOG" title="Log a catch" description="A few details now. A story for later."/>{hasLegacyDraft&&<Notice>An older catch draft has no crew recorded. It has been kept separate and won’t be loaded into this crew.</Notice>}<div className="quick-entry-layout"><div className="quick-form-card">{group.data?.id?<CatchForm key={group.data.id} groupId={group.data.id} onSave={save} saveLabel="Save catch" loading={create.isPending}/>:<Notice kind={group.isError?"error":"info"}>{group.isError?"Couldn’t confirm your active crew. Try again before logging a catch.":"Loading your crew…"}</Notice>}</div><aside className="entry-aside"><div className="aside-quote"><span>“</span><p>The best catches are the ones you can still argue about years later.</p><small>KEEP THE DETAILS</small></div><div className="aside-note"><ShieldCheck/><div><strong>Just for your crew</strong><p>Your catches and locations are only shared with your group.</p></div></div><div className="aside-note"><Waves/><div><strong>Low signal? No problem.</strong><p>Your unfinished log stays saved on this device until you’re ready.</p></div></div></aside></div>{create.isError&&<Notice kind="error">Catch didn’t save. Your draft is safe—check your connection and try again.</Notice>}</Shell>;
 }
 
 function HistoryPage() {
