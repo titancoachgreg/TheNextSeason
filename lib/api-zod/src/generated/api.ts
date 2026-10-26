@@ -430,6 +430,10 @@ export const listCatchesQueryOnDateMax = 10;
 
 
 export const listCatchesQueryOnDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listCatchesQueryTimeZoneMax = 64;
+
+export const listCatchesQueryStartTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+export const listCatchesQueryEndTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
 export const listCatchesQueryLimitDefault = 100;
 export const listCatchesQueryLimitMax = 200;
 
@@ -446,6 +450,10 @@ export const ListCatchesQueryParams = zod.object({
   "from": zod.date().optional().describe('Inclusive lower RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.'),
   "to": zod.date().optional().describe('Inclusive upper RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.'),
   "onDate": zod.coerce.string().max(listCatchesQueryOnDateMax).regex(listCatchesQueryOnDateRegExp).optional().describe('Local calendar date in the current user\'s saved time zone; mutually exclusive with from and to.'),
+  "timeZone": zod.coerce.string().max(listCatchesQueryTimeZoneMax).optional().describe('Time zone for time-of-day filters; defaults to the signed-in user\'s saved time zone.'),
+  "timeOfDay": zod.enum(['dawn', 'morning', 'midday', 'afternoon', 'night']).optional().describe('Local-time preset in the signed-in user\'s saved time zone; mutually exclusive with startTime and endTime.'),
+  "startTime": zod.coerce.string().regex(listCatchesQueryStartTimeRegExp).optional().describe('Inclusive local-time lower bound for a custom range; supply with endTime. A range may cross midnight.'),
+  "endTime": zod.coerce.string().regex(listCatchesQueryEndTimeRegExp).optional().describe('Exclusive local-time upper bound for a custom range; supply with startTime.'),
   "limit": zod.coerce.number().int().min(1).max(listCatchesQueryLimitMax).default(listCatchesQueryLimitDefault),
   "offset": zod.coerce.number().int().min(listCatchesQueryOffsetMin).default(listCatchesQueryOffsetDefault)
 })

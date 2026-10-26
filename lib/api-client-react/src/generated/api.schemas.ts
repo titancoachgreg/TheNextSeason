@@ -828,6 +828,25 @@ to?: string;
  */
 onDate?: string;
 /**
+ * Time zone for time-of-day filters; defaults to the signed-in user's saved time zone.
+ * @maxLength 64
+ */
+timeZone?: string;
+/**
+ * Local-time preset in the signed-in user's saved time zone; mutually exclusive with startTime and endTime.
+ */
+timeOfDay?: ListCatchesTimeOfDay;
+/**
+ * Inclusive local-time lower bound for a custom range; supply with endTime. A range may cross midnight.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+startTime?: string;
+/**
+ * Exclusive local-time upper bound for a custom range; supply with startTime.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+endTime?: string;
+/**
  * @minimum 1
  * @maximum 200
  */
@@ -837,6 +856,17 @@ limit?: number;
  */
 offset?: number;
 };
+
+export type ListCatchesTimeOfDay = typeof ListCatchesTimeOfDay[keyof typeof ListCatchesTimeOfDay];
+
+
+export const ListCatchesTimeOfDay = {
+  dawn: 'dawn',
+  morning: 'morning',
+  midday: 'midday',
+  afternoon: 'afternoon',
+  night: 'night',
+} as const;
 
 export type GetCatchTimelineParams = {
 anglerUserId?: string;

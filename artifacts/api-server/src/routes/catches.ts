@@ -28,7 +28,7 @@ import { ensureFishingUser, findUserGroup, getSignedInUserId } from "../lib/fish
 import { gramsToPounds, inchesToMillimeters, millimetersToInches, poundsToGrams, validCoordinatePair } from "../lib/measurements";
 import { requireAuth } from "../middlewares/requireAuth";
 import { PhotoUnavailableError, preparePhotoAttachment, queuePhotoCleanup } from "../lib/photoCleanup";
-import { canonicalTimeZone } from "../lib/timeZone";
+import { makeTimeFilter, resolveTimeZone, timeFilterError, type TimeOfDay } from "../lib/timeOfDayFilter";
 
 const router: IRouter = Router();
 router.use(requireAuth);
@@ -53,6 +53,11 @@ router.get("/catches", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const timeError = timeFilterError(params.data.timeOfDay as TimeOfDay | undefined, params.data.startTime, params.data.endTime);
+  if (timeError) {
+    res.status(400).json({ error: timeError });
+    return;
+  }
   if (params.data.onDate && (params.data.from || params.data.to)) {
     res.status(400).json({ error: "Use either a local calendar date or timestamp bounds, not both." });
     return;
@@ -71,6 +76,13 @@ router.get("/catches", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Create or join a fishing group first" });
     return;
   }
+  const hasTimeFilter = !!(params.data.timeOfDay || params.data.startTime || params.data.endTime);
+  const dateTimeZone = params.data.onDate ? await resolveTimeZone(userId) : undefined;
+  const filterTimeZone = hasTimeFilter ? await resolveTimeZone(userId, params.data.timeZone) : undefined;
+  if ((params.data.onDate && !dateTimeZone) || (hasTimeFilter && !filterTimeZone)) {
+    res.status(400).json({ error: "Your saved time zone is invalid. Update it in account settings." });
+    return;
+  }
 
   const filters = [eq(fishingCatchesTable.groupId, context.group.id)];
   if (params.data.speciesId) filters.push(eq(fishingCatchesTable.speciesId, params.data.speciesId));
@@ -79,16 +91,13 @@ router.get("/catches", async (req, res): Promise<void> => {
   if (params.data.from) filters.push(gte(fishingCatchesTable.caughtAt, toDate(params.data.from)));
   if (params.data.to) filters.push(lte(fishingCatchesTable.caughtAt, toDate(params.data.to)));
   if (params.data.onDate) {
-    const [profile] = await db.select({ timeZone: fishingUsersTable.timeZone })
-      .from(fishingUsersTable).where(eq(fishingUsersTable.id, userId)).limit(1);
-    const timeZone = canonicalTimeZone(profile?.timeZone ?? "UTC");
-    if (!timeZone) {
-      res.status(400).json({ error: "Your saved time zone is invalid. Update it in account settings." });
-      return;
-    }
-    filters.push(sql`${fishingCatchesTable.caughtAt} >= (${params.data.onDate}::date::timestamp at time zone ${timeZone})`);
-    filters.push(sql`${fishingCatchesTable.caughtAt} < ((${params.data.onDate}::date + 1)::timestamp at time zone ${timeZone})`);
+    filters.push(sql`${fishingCatchesTable.caughtAt} >= (${params.data.onDate}::date::timestamp at time zone ${dateTimeZone})`);
+    filters.push(sql`${fishingCatchesTable.caughtAt} < ((${params.data.onDate}::date + 1)::timestamp at time zone ${dateTimeZone})`);
   }
+  const timeFilter = filterTimeZone
+    ? makeTimeFilter(filterTimeZone, params.data.timeOfDay as TimeOfDay | undefined, params.data.startTime, params.data.endTime)
+    : undefined;
+  if (timeFilter) filters.push(timeFilter);
   const search = params.data.search?.trim();
   if (search) {
     const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;

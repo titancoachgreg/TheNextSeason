@@ -5,6 +5,7 @@
  * Private fishing logbook API for Smith Mountain Lake groups
  * OpenAPI spec version: 0.1.0
  */
+import type { ListCatchesTimeOfDay } from './listCatchesTimeOfDay';
 
 export type ListCatchesParams = {
 /**
@@ -29,6 +30,25 @@ to?: Date;
  * @pattern ^\d{4}-\d{2}-\d{2}$
  */
 onDate?: string;
+/**
+ * Time zone for time-of-day filters; defaults to the signed-in user's saved time zone.
+ * @maxLength 64
+ */
+timeZone?: string;
+/**
+ * Local-time preset in the signed-in user's saved time zone; mutually exclusive with startTime and endTime.
+ */
+timeOfDay?: ListCatchesTimeOfDay;
+/**
+ * Inclusive local-time lower bound for a custom range; supply with endTime. A range may cross midnight.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+startTime?: string;
+/**
+ * Exclusive local-time upper bound for a custom range; supply with startTime.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+endTime?: string;
 /**
  * @minimum 1
  * @maximum 200

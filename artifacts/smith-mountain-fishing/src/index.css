@@ -603,6 +603,7 @@ h1,h2,h3,.brand { font-family: 'Outfit', sans-serif; }
 .stats-custom-times .field { margin:0;min-width:0; }
 .stats-custom-times .field input { box-sizing:border-box;min-width:0; }
 .stats-custom-times .field-error { grid-column:1/-1;margin:0; }
+.map-time-filter { margin:0 0 14px;padding:12px;border:1px solid #d7dfd7;border-radius:9px;background:#f7f5eb; }
 @media(max-width:600px) {
   .history-view-switch { width:100%; }
   .history-view-switch button { flex:1; }

@@ -64,6 +64,7 @@ export * from './healthStatus';
 export * from './inviteResponse';
 export * from './joinGroupInput';
 export * from './listCatchesParams';
+export * from './listCatchesTimeOfDay';
 export * from './membership';
 export * from './membershipRole';
 export * from './meResponse';

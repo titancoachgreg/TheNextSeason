@@ -2,40 +2,13 @@ import { and, asc, desc, eq, exists, ilike, isNotNull, or, sql, type SQL } from 
 import { Router, type IRouter } from "express";
 import { GetSummaryQueryParams, GetSummaryResponse, GetCatchTimelineQueryParams, GetCatchTimelineResponse } from "@workspace/api-zod";
 import { db, fishSpeciesTable, fishingCatchesTable, fishingGroupMembersTable, fishingSavedLocationsTable, fishingUsersTable } from "@workspace/db";
-import { canonicalTimeZone } from "../lib/timeZone";
 import { getCatchForGroup } from "../lib/catchData";
 import { findUserGroup, getSignedInUserId } from "../lib/fishingContext";
 import { requireAuth } from "../middlewares/requireAuth";
+import { makeTimeFilter, resolveTimeZone, timeFilterError, type TimeOfDay } from "../lib/timeOfDayFilter";
 
 const router: IRouter = Router();
 router.use(requireAuth);
-
-type TimeOfDay = "dawn" | "morning" | "midday" | "afternoon" | "night";
-const timeOfDayBounds: Record<TimeOfDay, { start: string; end: string }> = {
-  dawn: { start: "04:00", end: "07:00" },
-  morning: { start: "07:00", end: "11:00" },
-  midday: { start: "11:00", end: "15:00" },
-  afternoon: { start: "15:00", end: "19:00" },
-  night: { start: "19:00", end: "04:00" },
-};
-
-function timeFilterError(timeOfDay?: TimeOfDay, startTime?: string, endTime?: string): string | null {
-  const hasStart = startTime !== undefined;
-  const hasEnd = endTime !== undefined;
-  if (hasStart !== hasEnd) return "Enter both a start and end time.";
-  if (timeOfDay && (hasStart || hasEnd)) return "Choose a preset or a custom time range, not both.";
-  if (hasStart && startTime === endTime) return "Start and end time must be different.";
-  return null;
-}
-
-function makeTimeFilter(timeZone: string, timeOfDay?: TimeOfDay, startTime?: string, endTime?: string): SQL | undefined {
-  const bounds = timeOfDay ? timeOfDayBounds[timeOfDay] : startTime && endTime ? { start: startTime, end: endTime } : undefined;
-  if (!bounds) return undefined;
-  const localTime = sql`(${fishingCatchesTable.caughtAt} at time zone ${timeZone})::time`;
-  return bounds.start < bounds.end
-    ? sql`${localTime} >= ${bounds.start}::time and ${localTime} < ${bounds.end}::time`
-    : sql`(${localTime} >= ${bounds.start}::time or ${localTime} < ${bounds.end}::time)`;
-}
 
 function makeSearchFilter(search?: string): SQL | undefined {
   const term = search?.trim();
@@ -50,15 +23,6 @@ function makeSearchFilter(search?: string): SQL | undefined {
     exists(db.select({ id: fishingSavedLocationsTable.id }).from(fishingSavedLocationsTable)
       .where(and(eq(fishingSavedLocationsTable.id, fishingCatchesTable.savedLocationId), ilike(fishingSavedLocationsTable.name, pattern)))),
   );
-}
-
-async function resolveTimeZone(userId: string, requested?: string): Promise<string | null> {
-  const [profile] = await db.select({ timeZone: fishingUsersTable.timeZone })
-    .from(fishingUsersTable).where(eq(fishingUsersTable.id, userId)).limit(1);
-  const timeZone = canonicalTimeZone(requested ?? profile?.timeZone ?? "UTC");
-  if (!timeZone) return null;
-  const supported = await db.execute(sql`select 1 from pg_timezone_names where name = ${timeZone} limit 1`);
-  return supported.rows.length ? timeZone : null;
 }
 
 function isCalendarDate(value: string): boolean {

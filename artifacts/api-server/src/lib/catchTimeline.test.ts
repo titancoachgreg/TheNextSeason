@@ -121,6 +121,13 @@ test("calendar date ranges return daily buckets and keep search filters aligned 
   const catchesOnDay = await catchList(`onDate=${day}&search=blue`);
   assert.equal(catchesOnDay.total, 1);
   assert.equal(catchesOnDay.catches.length, 1);
+  assert.equal((await catchList("timeOfDay=night")).total, 3);
+  assert.equal((await catchList("timeZone=America%2FNew_York&timeOfDay=night")).total, 3);
+  assert.equal((await catchList("startTime=23%3A00&endTime=01%3A00")).total, 2);
+  assert.equal((await catchList(`onDate=${day}&timeOfDay=night`)).total, 2);
+  assert.equal((await fetch(`${base}/catches?startTime=23%3A00`, { headers })).status, 400);
+  assert.equal((await fetch(`${base}/catches?startTime=09%3A00&endTime=09%3A00`, { headers })).status, 400);
+  assert.equal((await fetch(`${base}/catches?timeOfDay=night&startTime=23%3A00&endTime=01%3A00`, { headers })).status, 400);
   assert.equal((await fetch(`${base}/catches?onDate=2026-02-30`, { headers })).status, 400);
   assert.equal((await fetch(`${base}/catches?onDate=${day}&from=${encodeURIComponent(new Date().toISOString())}`, { headers })).status, 400);
 });
