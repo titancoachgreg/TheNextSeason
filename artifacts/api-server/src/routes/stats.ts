@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { GetSummaryQueryParams, GetSummaryResponse, GetCatchTimelineQueryParams, GetCatchTimelineResponse } from "@workspace/api-zod";
-import { db, fishSpeciesTable, fishingCatchesTable, fishingGroupMembersTable, fishingUsersTable } from "@workspace/db";
+import { db, fishSpeciesTable, fishingCatchesTable, fishingGroupMembersTable, fishingSavedLocationsTable, fishingUsersTable } from "@workspace/db";
 import { canonicalTimeZone } from "../lib/timeZone";
 import { getCatchForGroup } from "../lib/catchData";
 import { findUserGroup, getSignedInUserId } from "../lib/fishingContext";
@@ -10,10 +10,67 @@ import { requireAuth } from "../middlewares/requireAuth";
 const router: IRouter = Router();
 router.use(requireAuth);
 
+type TimeOfDay = "dawn" | "morning" | "midday" | "afternoon" | "night";
+const timeOfDayBounds: Record<TimeOfDay, { start: string; end: string }> = {
+  dawn: { start: "04:00", end: "07:00" },
+  morning: { start: "07:00", end: "11:00" },
+  midday: { start: "11:00", end: "15:00" },
+  afternoon: { start: "15:00", end: "19:00" },
+  night: { start: "19:00", end: "04:00" },
+};
+
+function timeFilterError(timeOfDay?: TimeOfDay, startTime?: string, endTime?: string): string | null {
+  const hasStart = startTime !== undefined;
+  const hasEnd = endTime !== undefined;
+  if (hasStart !== hasEnd) return "Enter both a start and end time.";
+  if (timeOfDay && (hasStart || hasEnd)) return "Choose a preset or a custom time range, not both.";
+  if (hasStart && startTime === endTime) return "Start and end time must be different.";
+  return null;
+}
+
+function makeTimeFilter(timeZone: string, timeOfDay?: TimeOfDay, startTime?: string, endTime?: string): SQL | undefined {
+  const bounds = timeOfDay ? timeOfDayBounds[timeOfDay] : startTime && endTime ? { start: startTime, end: endTime } : undefined;
+  if (!bounds) return undefined;
+  const localTime = sql`(${fishingCatchesTable.caughtAt} at time zone ${timeZone})::time`;
+  return bounds.start < bounds.end
+    ? sql`${localTime} >= ${bounds.start}::time and ${localTime} < ${bounds.end}::time`
+    : sql`(${localTime} >= ${bounds.start}::time or ${localTime} < ${bounds.end}::time)`;
+}
+
+function makeSearchFilter(search?: string): SQL | undefined {
+  const term = search?.trim();
+  if (!term) return undefined;
+  const pattern = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+  return or(
+    ilike(fishingCatchesTable.notes, pattern),
+    exists(db.select({ id: fishSpeciesTable.id }).from(fishSpeciesTable)
+      .where(and(eq(fishSpeciesTable.id, fishingCatchesTable.speciesId), ilike(fishSpeciesTable.name, pattern)))),
+    exists(db.select({ id: fishingUsersTable.id }).from(fishingUsersTable)
+      .where(and(eq(fishingUsersTable.id, fishingCatchesTable.anglerUserId), ilike(fishingUsersTable.displayName, pattern)))),
+    exists(db.select({ id: fishingSavedLocationsTable.id }).from(fishingSavedLocationsTable)
+      .where(and(eq(fishingSavedLocationsTable.id, fishingCatchesTable.savedLocationId), ilike(fishingSavedLocationsTable.name, pattern)))),
+  );
+}
+
+async function resolveTimeZone(userId: string, requested?: string): Promise<string | null> {
+  const [profile] = await db.select({ timeZone: fishingUsersTable.timeZone })
+    .from(fishingUsersTable).where(eq(fishingUsersTable.id, userId)).limit(1);
+  const timeZone = canonicalTimeZone(requested ?? profile?.timeZone ?? "UTC");
+  if (!timeZone) return null;
+  const supported = await db.execute(sql`select 1 from pg_timezone_names where name = ${timeZone} limit 1`);
+  return supported.rows.length ? timeZone : null;
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 router.get("/stats/timeline", async (req, res): Promise<void> => {
   const parsed = GetCatchTimelineQueryParams.safeParse(req.query);
   if (!parsed.success) {
-    res.status(400).json({ error: "Choose a valid timeline period and time zone." });
+    res.status(400).json({ error: "Choose valid timeline filters." });
     return;
   }
   const userId = getSignedInUserId(req)!;
@@ -22,7 +79,21 @@ router.get("/stats/timeline", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Select a group you belong to." });
     return;
   }
-  const { anglerUserId, savedLocationId, speciesId, period = "all" } = parsed.data;
+  const { anglerUserId, savedLocationId, speciesId, period = "all", timeOfDay, startTime, endTime, fromDate, toDate, search } = parsed.data;
+  const invalidTimeFilter = timeFilterError(timeOfDay, startTime, endTime);
+  if (invalidTimeFilter) {
+    res.status(400).json({ error: invalidTimeFilter });
+    return;
+  }
+  if ((fromDate === undefined) !== (toDate === undefined)
+    || (fromDate && toDate && (!isCalendarDate(fromDate) || !isCalendarDate(toDate) || fromDate > toDate))) {
+    res.status(400).json({ error: "Choose a valid inclusive calendar date range." });
+    return;
+  }
+  if (fromDate && toDate && (Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86_400_000 > 62) {
+    res.status(400).json({ error: "Calendar requests must cover 63 days or less." });
+    return;
+  }
   if (anglerUserId) {
     const [member] = await db.select({ id: fishingGroupMembersTable.id }).from(fishingGroupMembersTable)
       .where(and(eq(fishingGroupMembersTable.groupId, context.group.id), eq(fishingGroupMembersTable.userId, anglerUserId))).limit(1);
@@ -31,22 +102,17 @@ router.get("/stats/timeline", async (req, res): Promise<void> => {
       return;
     }
   }
-  const [profile] = await db.select({ timeZone: fishingUsersTable.timeZone }).from(fishingUsersTable)
-    .where(eq(fishingUsersTable.id, userId)).limit(1);
-  const timeZone = canonicalTimeZone(parsed.data.timeZone ?? profile?.timeZone ?? "UTC");
+  const timeZone = await resolveTimeZone(userId, parsed.data.timeZone);
   if (!timeZone) {
     res.status(400).json({ error: "Choose a valid IANA time zone." });
-    return;
-  }
-  const supported = await db.execute(sql`select 1 from pg_timezone_names where name = ${timeZone} limit 1`);
-  if (!supported.rows.length) {
-    res.status(400).json({ error: "This time zone is not supported." });
     return;
   }
   const filters = and(eq(fishingCatchesTable.groupId, context.group.id),
     anglerUserId ? eq(fishingCatchesTable.anglerUserId, anglerUserId) : undefined,
     savedLocationId ? eq(fishingCatchesTable.savedLocationId, savedLocationId) : undefined,
-    speciesId ? eq(fishingCatchesTable.speciesId, speciesId) : undefined)!;
+    speciesId ? eq(fishingCatchesTable.speciesId, speciesId) : undefined,
+    makeTimeFilter(timeZone, timeOfDay, startTime, endTime),
+    makeSearchFilter(search))!;
   const bounds = await db.execute<{ today: string; earliest: string | null; latest: string | null }>(sql`
     select to_char(current_timestamp at time zone ${timeZone}, 'YYYY-MM-DD') as today,
       to_char(min(${fishingCatchesTable.caughtAt}) at time zone ${timeZone}, 'YYYY-MM-DD') as earliest,
@@ -54,12 +120,12 @@ router.get("/stats/timeline", async (req, res): Promise<void> => {
     from ${fishingCatchesTable} where ${filters}`);
   const { today, earliest, latest } = bounds.rows[0];
   const days = period === "30d" ? 30 : period === "90d" ? 90 : period === "365d" ? 365 : null;
-  const startDate = days
+  const startDate = fromDate ?? (days
     ? new Date(new Date(`${today}T00:00:00Z`).getTime() - (days - 1) * 86_400_000).toISOString().slice(0, 10)
-    : earliest && earliest < today ? earliest : today;
-  const endDate = days ? today : latest && latest > today ? latest : today;
+    : earliest && earliest < today ? earliest : today);
+  const endDate = toDate ?? (days ? today : latest && latest > today ? latest : today);
   const span = (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) / 86_400_000;
-  const interval = period === "30d" || (period === "all" && span <= 45) ? "day"
+  const interval = fromDate ? "day" : period === "30d" || (period === "all" && span <= 45) ? "day"
     : period === "90d" || (period === "all" && span <= 180) ? "week"
     : period === "365d" || span <= 1460 ? "month" : "year";
   // Bucket local calendar timestamps, not UTC dates or fixed 24-hour windows.
@@ -96,6 +162,17 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
   const anglerUserId = params.data.anglerUserId;
   const savedLocationId = params.data.savedLocationId;
   const speciesId = params.data.speciesId;
+  const { timeOfDay, startTime, endTime } = params.data;
+  const invalidTimeFilter = timeFilterError(timeOfDay, startTime, endTime);
+  if (invalidTimeFilter) {
+    res.status(400).json({ error: invalidTimeFilter });
+    return;
+  }
+  const timeZone = await resolveTimeZone(userId, params.data.timeZone);
+  if (!timeZone) {
+    res.status(400).json({ error: "Choose a valid IANA time zone." });
+    return;
+  }
   if (anglerUserId) {
     const [member] = await db.select({ id: fishingGroupMembersTable.id }).from(fishingGroupMembersTable)
       .where(and(eq(fishingGroupMembersTable.groupId, context.group.id), eq(fishingGroupMembersTable.userId, anglerUserId))).limit(1);
@@ -108,6 +185,8 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
   if (anglerUserId) filters.push(eq(fishingCatchesTable.anglerUserId, anglerUserId));
   if (savedLocationId) filters.push(eq(fishingCatchesTable.savedLocationId, savedLocationId));
   if (speciesId) filters.push(eq(fishingCatchesTable.speciesId, speciesId));
+  const timeFilter = makeTimeFilter(timeZone, timeOfDay, startTime, endTime);
+  if (timeFilter) filters.push(timeFilter);
 
   const [aggregate] = await db
     .select({

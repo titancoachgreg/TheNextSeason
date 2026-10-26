@@ -10,7 +10,8 @@ import {
 } from "@workspace/db";
 import statsRouter from "../routes/stats";
 import accountRouter from "../routes/account";
-import { GetCatchTimelineResponse } from "@workspace/api-zod";
+import catchesRouter from "../routes/catches";
+import { GetCatchTimelineResponse, GetSummaryResponse, ListCatchesResponse } from "@workspace/api-zod";
 type CatchTimeline = ReturnType<typeof GetCatchTimelineResponse.parse>;
 
 const owner = `user_test_${randomUUID()}`;
@@ -37,11 +38,12 @@ before(async () => {
   await db.insert(species).values({ id: speciesId, name: "Timeline fixture", slug: `timeline-${speciesId}` });
   const boundary = await db.execute<{ instant: Date }>(sql`select (${day}::date::timestamp at time zone 'America/New_York') as instant`);
   const midnight = new Date(boundary.rows[0].instant).getTime();
+  const olderMidday = await db.execute<{ instant: Date }>(sql`select ((${day}::date - 75) + time '12:30') at time zone 'America/New_York' as instant`);
   await db.insert(catches).values([
-    { groupId, speciesId, anglerUserId: owner, createdByUserId: owner, caughtAt: new Date(midnight - 30 * 60_000) },
-    { groupId, speciesId, anglerUserId: owner, createdByUserId: owner, caughtAt: new Date(midnight + 30 * 60_000) },
+    { groupId, speciesId, anglerUserId: owner, createdByUserId: owner, caughtAt: new Date(midnight - 30 * 60_000), notes: "Blue lure after dark" },
+    { groupId, speciesId, anglerUserId: owner, createdByUserId: owner, caughtAt: new Date(midnight + 30 * 60_000), notes: "Blue lure before sunrise" },
     { groupId, speciesId, anglerUserId: angler, createdByUserId: angler, caughtAt: new Date(midnight + 90 * 60_000) },
-    { groupId, speciesId, anglerUserId: owner, createdByUserId: owner, caughtAt: new Date(Date.now() - 75 * 86_400_000) },
+    { groupId, speciesId, anglerUserId: owner, createdByUserId: owner, caughtAt: new Date(olderMidday.rows[0].instant) },
     { groupId: otherGroupId, speciesId, anglerUserId: outsider, createdByUserId: outsider, caughtAt: new Date(midnight) },
   ]);
   const app = express();
@@ -54,6 +56,7 @@ before(async () => {
   });
   app.use(accountRouter);
   app.use(statsRouter);
+  app.use(catchesRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
@@ -76,6 +79,16 @@ async function timeline(query: string): Promise<CatchTimeline> {
   assert.equal(response.status, 200, await response.clone().text());
   return GetCatchTimelineResponse.parse(await response.json());
 }
+async function summary(query: string) {
+  const response = await fetch(`${base}/stats/summary?${query}`, { headers });
+  assert.equal(response.status, 200, await response.clone().text());
+  return GetSummaryResponse.parse(await response.json());
+}
+async function catchList(query: string) {
+  const response = await fetch(`${base}/catches?${query}`, { headers });
+  assert.equal(response.status, 200, await response.clone().text());
+  return ListCatchesResponse.parse(await response.json());
+}
 const total = (data: CatchTimeline) => data.points.reduce((sum, point) => sum + point.count, 0);
 
 test("group timeline counts every record, excludes other groups, and fills empty dates with zero", async () => {
@@ -93,6 +106,35 @@ test("local-midnight bucketing follows the chosen time zone and angler filter", 
   assert.equal(local.points.find(point => point.date === previousDay)?.count, 1);
   assert.equal(local.points.find(point => point.date === day)?.count, 1);
   assert.equal(utc.points.find(point => point.date === day)?.count, 2);
+});
+test("calendar date ranges return daily buckets and keep search filters aligned with catch history", async () => {
+  const data = await timeline(`timeZone=America%2FNew_York&fromDate=${previousDay}&toDate=${day}&search=blue`);
+  assert.equal(data.interval, "day");
+  assert.equal(data.points.length, 2);
+  assert.equal(data.points.find(point => point.date === previousDay)?.count, 1);
+  assert.equal(data.points.find(point => point.date === day)?.count, 1);
+  const saved = await fetch(`${base}/me/time-zone`, {
+    method: "PATCH", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ timeZone: "America/New_York" }),
+  });
+  assert.equal(saved.status, 204);
+  const catchesOnDay = await catchList(`onDate=${day}&search=blue`);
+  assert.equal(catchesOnDay.total, 1);
+  assert.equal(catchesOnDay.catches.length, 1);
+  assert.equal((await fetch(`${base}/catches?onDate=2026-02-30`, { headers })).status, 400);
+  assert.equal((await fetch(`${base}/catches?onDate=${day}&from=${encodeURIComponent(new Date().toISOString())}`, { headers })).status, 400);
+});
+test("preset and custom stats time filters use local time and support overnight ranges", async () => {
+  const night = await timeline("period=30d&timeZone=America%2FNew_York&timeOfDay=night");
+  assert.equal(total(night), 3);
+  const overnight = await timeline("period=30d&timeZone=America%2FNew_York&startTime=23%3A00&endTime=01%3A00");
+  assert.equal(total(overnight), 2);
+  assert.equal((await summary("timeZone=America%2FNew_York&timeOfDay=night")).totalCatches, 3);
+  assert.equal((await summary("timeZone=America%2FNew_York&startTime=23%3A00&endTime=01%3A00")).totalCatches, 2);
+  assert.equal((await summary("timeZone=America%2FNew_York&timeOfDay=midday")).totalCatches, 1);
+  assert.equal((await fetch(`${base}/stats/summary?timeZone=America%2FNew_York&startTime=23%3A00`, { headers })).status, 400);
+  assert.equal((await fetch(`${base}/stats/summary?timeZone=America%2FNew_York&startTime=09%3A00&endTime=09%3A00`, { headers })).status, 400);
+  assert.equal((await fetch(`${base}/stats/timeline?timeZone=America%2FNew_York&timeOfDay=night&startTime=23%3A00&endTime=01%3A00`, { headers })).status, 400);
 });
 test("persists a validated time zone, respects manual choices, and uses it when no query override is supplied", async () => {
   const save = (body: object) => fetch(`${base}/me/time-zone`, {

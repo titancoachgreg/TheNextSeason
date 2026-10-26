@@ -23,12 +23,12 @@ import { pendingInvitationKey, resolvePendingInvitation } from "@/lib/invitation
 import "./savedSpotFish.css";
 import {
   getHealthCheckQueryKey, useHealthCheck, getGetMeQueryKey, getGetCurrentGroupQueryKey, getListCatchesQueryKey, getListCatchesQueryOptions, getListSpeciesQueryKey, getListSavedLocationsQueryKey,
-  getGetCatchQueryKey, getGetSummaryQueryKey, useGetMe, useGetCurrentGroup, useListCatches,
+  getGetCatchQueryKey, getGetSummaryQueryKey, getGetCatchTimelineQueryKey, useGetCatchTimeline, useGetMe, useGetCurrentGroup, useListCatches,
   useListSpecies, useCreateGroup, useJoinGroup, useRotateGroupInvite, useCreateCatch,
   useGetCatch, useUpdateCatch, useDeleteCatch, useSplitCatchBatch, useGetSummary, useRequestUploadUrl, useDeleteUploadedPhoto, useRemoveGroupMember,
   useListSavedLocations, useCreateSavedLocation, useUpdateSavedLocation, useDeleteSavedLocation,
 } from "@workspace/api-client-react";
-import type { SavedLocation } from "@workspace/api-client-react";
+import type { SavedLocation, GetSummaryParams } from "@workspace/api-client-react";
 import { Route, Switch, Link, Redirect, useLocation, Router as WouterRouter } from "wouter";
 import { Marker, MapContainer, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { fishMapIcon, selectedFishMapIcon, savedLocationMapIcon, locationIconLabel, LocationIcon, LocationIconPicker, type LocationIconName } from "@/components/LocationIcons";
@@ -241,7 +241,7 @@ function EmptyCatches({showAction=true}:{showAction?:boolean}) {return <div clas
 function CatchList({catches}:{catches:CatchRecord[]}) {const timeZone=useUserTimeZone();return <div className="catch-list">{catches.map(c=><Link className="catch-row" key={c.id} href={`/catch/${c.id}`} data-testid={`catch-row-${c.id}`}><div className="catch-avatar"><Fish size={18}/></div><div className="catch-main"><strong>{catchLabel(c)}</strong><span>{c.anglerName} · {accountDate(c.caughtAt,timeZone)}{c.savedLocationName?` · at ${c.savedLocationName}`:""}</span></div><div className="catch-measure">{c.weightLb!=null?<><strong>{c.weightLb} lb</strong><span>{c.lengthIn!=null?`${c.lengthIn} in`: "weight"}</span></>:<span>{c.lengthIn!=null?`${c.lengthIn} in`:"—"}</span>}</div><ChevronRight size={17}/></Link>)}</div>;}
 
 const catchPageSize=200;
-function useCatchPages(filters:{speciesId?:string;anglerUserId?:string;savedLocationId?:string;search?:string},groupId?:string) {
+function useCatchPages(filters:{speciesId?:string;anglerUserId?:string;savedLocationId?:string;search?:string;onDate?:string},groupId?:string) {
   const filterKey=JSON.stringify({groupId:groupId??"no-group",...filters});
   const [pagination,setPagination]=useState({filterKey:"",pageCount:1});
   const pageCount=pagination.filterKey===filterKey?pagination.pageCount:1;
@@ -352,6 +352,12 @@ function CatchNew() {
 
 function HistoryPage() {
   const [speciesId,setSpeciesId]=useState("");const [angler,setAngler]=useState("");const [spotId,setSpotId]=useState("");const [term,setTerm]=useState("");
+  const [view,setView]=useState<"list"|"calendar">("list");
+  const timeZone=useUserTimeZone();
+  const todayParts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+  const today=`${todayParts.find(part=>part.type==="year")?.value}-${todayParts.find(part=>part.type==="month")?.value}-${todayParts.find(part=>part.type==="day")?.value}`;
+  const [month,setMonth]=useState(`${today.slice(0,7)}-01`);
+  const [selectedDate,setSelectedDate]=useState("");
   const [debouncedTerm,setDebouncedTerm]=useState("");
   useEffect(()=>{
     if(!term.trim()){setDebouncedTerm("");return}
@@ -361,12 +367,34 @@ function HistoryPage() {
   const activeSearch=term.trim()?debouncedTerm:"";
   const searchPending=term.trim()!==activeSearch;
   const locations=useListSavedLocations();const selectedSpotId=locations.data?.some(location=>location.id===spotId)?spotId:"";
-  const filters=useMemo(()=>({...speciesId?{speciesId}:{},...angler?{anglerUserId:angler}:{},...selectedSpotId?{savedLocationId:selectedSpotId}:{},...activeSearch?{search:activeSearch}:{}}),[speciesId,angler,selectedSpotId,activeSearch]);
+  const filters=useMemo(()=>({...speciesId?{speciesId}:{},...angler?{anglerUserId:angler}:{},...selectedSpotId?{savedLocationId:selectedSpotId}:{},...activeSearch?{search:activeSearch}:{},...selectedDate?{onDate:selectedDate}:{}}),[speciesId,angler,selectedSpotId,activeSearch,selectedDate]);
   const people=useGetCurrentGroup();const q=useCatchPages(filters,people.data?.id);const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});
+  const monthDate=new Date(`${month}T12:00:00Z`);
+  const monthStart=new Date(Date.UTC(monthDate.getUTCFullYear(),monthDate.getUTCMonth(),1));
+  const monthEnd=new Date(Date.UTC(monthDate.getUTCFullYear(),monthDate.getUTCMonth()+1,0));
+  const dateString=(date:Date)=>date.toISOString().slice(0,10);
+  const timelineParams={fromDate:dateString(monthStart),toDate:dateString(monthEnd),timeZone,...speciesId?{speciesId}:{},...angler?{anglerUserId:angler}:{},...selectedSpotId?{savedLocationId:selectedSpotId}:{},...activeSearch?{search:activeSearch}:{}};
+  const calendarTimeline=useGetCatchTimeline(timelineParams,{query:{queryKey:[...getGetCatchTimelineQueryKey(timelineParams),people.data?.id??"no-group"],enabled:view==="calendar"&&!!people.data?.id}});
+  const counts=new Map((calendarTimeline.data?.points??[]).map(point=>[point.date,point.count]));
+  const firstWeekday=monthStart.getUTCDay();
+  const monthDays=monthEnd.getUTCDate();
+  const calendarCells=Array.from({length:Math.ceil((firstWeekday+monthDays)/7)*7},(_,index)=>index-firstWeekday+1);
+  const changeMonth=(delta:number)=>{setSelectedDate("");setMonth(dateString(new Date(Date.UTC(monthDate.getUTCFullYear(),monthDate.getUTCMonth()+delta,1))))};
+  const prettyMonth=new Intl.DateTimeFormat("en-US",{month:"long",year:"numeric",timeZone:"UTC"}).format(monthDate);
   const rows=q.catches;
   return <Shell title="Catch history" showLogActions={false}><PageHeader kicker="YOUR GROUP’S LOGBOOK" title="Catch history" description="A running record of days spent on the water." action={<Button href="/catch/new"><Plus size={18}/> Log a catch</Button>}/><HistorySectionTabs active="catches"/>
-    <div className="history-toolbar"><label className="search-field"><Search size={17}/><input aria-label="Search catches, anglers, notes, and saved spots" placeholder="Search catches, anglers, notes…" value={term} maxLength={200} onChange={e=>setTerm(e.target.value)} data-testid="input-catch-search"/>{term&&<button onClick={()=>setTerm("")} aria-label="Clear search"><X size={15}/></button>}</label><span className="sr-only" aria-live="polite">{searchPending?"Search results will update when typing pauses.":""}</span><label className="select-wrap"><select value={speciesId} onChange={e=>setSpeciesId(e.target.value)} data-testid="select-history-species"><option value="">All species</option>{species.data?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><ChevronDown size={15}/></label><label className="select-wrap"><select value={angler} onChange={e=>setAngler(e.target.value)} data-testid="select-history-angler"><option value="">All anglers</option>{people.data?.members?.map(m=><option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select><ChevronDown size={15}/></label><label className="select-wrap saved-spot-history-filter"><span className="filter-select-label">Spot</span><select value={selectedSpotId} onChange={e=>setSpotId(e.target.value)} aria-label="Filter catches by saved spot" data-testid="select-history-spot"><option value="">All catches</option>{locations.data?.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select><ChevronDown size={15}/></label></div>
-    {q.first.isLoading||people.isLoading?<LoadingRows/>:q.first.isError?<ErrorState retry={()=>q.first.refetch()}/>:<div className="history-card"><div className="history-count"><span>{q.totalFish} fish · {q.total} matching {q.total===1?"catch log":"catch logs"} · {q.catches.length} loaded</span><span>Newest first <ArrowDown size={14}/></span></div>{rows.length?<CatchList catches={rows}/>:<div className="empty-inline"><div className="empty-icon"><Fish/></div><div><h3>No matching catches</h3><p>Try a different species, angler, spot, or search.</p></div></div>}<CatchPageStatus loaded={q.catches.length} total={q.total} hasMore={q.hasMore} hasError={q.hasMoreError} isFetching={q.isFetchingMore} onLoadMore={q.loadMore} onRetry={q.retryMore}/></div>}
+     <div className="history-toolbar"><label className="search-field"><Search size={17}/><input aria-label="Search catches, anglers, notes, and saved spots" placeholder="Search catches, anglers, notes…" value={term} maxLength={200} onChange={e=>setTerm(e.target.value)} data-testid="input-catch-search"/>{term&&<button onClick={()=>setTerm("")} aria-label="Clear search" data-testid="button-clear-history-search"><X size={15}/></button>}</label><span className="sr-only" aria-live="polite">{searchPending?"Search results will update when typing pauses.":""}</span><label className="select-wrap"><select value={speciesId} onChange={e=>setSpeciesId(e.target.value)} data-testid="select-history-species"><option value="">All species</option>{species.data?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><ChevronDown size={15}/></label><label className="select-wrap"><select value={angler} onChange={e=>setAngler(e.target.value)} data-testid="select-history-angler"><option value="">All anglers</option>{people.data?.members?.map(m=><option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select><ChevronDown size={15}/></label><label className="select-wrap saved-spot-history-filter"><span className="filter-select-label">Spot</span><select value={selectedSpotId} onChange={e=>setSpotId(e.target.value)} aria-label="Filter catches by saved spot" data-testid="select-history-spot"><option value="">All catches</option>{locations.data?.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select><ChevronDown size={15}/></label></div>
+     <div className="history-view-switch" role="group" aria-label="Catch history view"><button type="button" className={view==="list"?"active":""} aria-pressed={view==="list"} onClick={()=>setView("list")} data-testid="button-history-list-view"><History size={15}/> List</button><button type="button" className={view==="calendar"?"active":""} aria-pressed={view==="calendar"} onClick={()=>setView("calendar")} data-testid="button-history-calendar-view"><CalendarDays size={15}/> Calendar</button></div>
+     {view==="calendar"&&<section className="catch-calendar" aria-label="Catch calendar">
+       <div className="calendar-heading"><div><div className="kicker">YOUR DAYS ON THE WATER</div><h2>{prettyMonth}</h2><p>Daily fish totals · {timeZone.replaceAll("_"," ")}</p></div><div className="calendar-nav"><button type="button" aria-label="Previous month" onClick={()=>changeMonth(-1)} data-testid="button-calendar-previous"><ArrowLeft size={16}/></button><button type="button" aria-label="Next month" onClick={()=>changeMonth(1)} data-testid="button-calendar-next"><ArrowRight size={16}/></button></div></div>
+        {people.isLoading?<div className="calendar-loading" role="status">Loading your group…</div>:people.isError||!people.data?.id?<div className="calendar-loading" role="alert">Couldn’t load your group. <button type="button" className="account-link" onClick={()=>void people.refetch()} data-testid="button-calendar-retry-group">Try again</button></div>:calendarTimeline.isLoading?<div className="calendar-loading" role="status">Loading days from the logbook…</div>:calendarTimeline.isError?<div className="calendar-loading" role="alert">Couldn’t load this month. <button type="button" className="account-link" onClick={()=>void calendarTimeline.refetch()} data-testid="button-calendar-retry">Try again</button></div>:<>
+         <div className="calendar-grid" role="grid" aria-label={prettyMonth}>{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(day=><div className="calendar-weekday" role="columnheader" key={day}>{day}</div>)}{calendarCells.map((day,index)=>{const valid=day>=1&&day<=monthDays;const date=valid?`${month.slice(0,7)}-${String(day).padStart(2,"0")}`:"";const total=counts.get(date)??0;return <div className={`calendar-cell ${valid?"":"calendar-cell-empty"}`} role="gridcell" key={index}>{valid&&<button type="button" className={`calendar-day ${selectedDate===date?"selected":""} ${total?"has-catches":""}`} aria-pressed={selectedDate===date} aria-label={`${prettyMonth.split(" ")[0]} ${day}${total?`, ${total} fish logged`:", no fish logged"}`} onClick={()=>setSelectedDate(selectedDate===date?"":date)} data-testid={`button-calendar-day-${date}`}><span>{day}</span>{total>0&&<small>{total} {total===1?"fish":"fish"}</small>}</button>}</div>})}</div>
+         <div className="calendar-legend"><span><i/> Day with catches</span><span>Counts show individual fish</span></div>
+       </>}
+       {selectedDate&&<div className="calendar-selected-day" aria-live="polite" data-testid="text-calendar-selected-date"><span>{new Intl.DateTimeFormat("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric"}).format(new Date(`${selectedDate}T12:00:00Z`))}</span><strong>{counts.get(selectedDate)??0} fish</strong><button type="button" onClick={()=>setSelectedDate("")} data-testid="button-clear-calendar-date">Clear day</button></div>}
+       {selectedDate&&(q.first.isLoading?<LoadingRows/>:q.first.isError?<ErrorState retry={()=>q.first.refetch()}/>:<div className="history-card calendar-day-catches"><div className="history-count"><span>{q.totalFish} fish · {q.total} matching {q.total===1?"catch log":"catch logs"}</span><span>Newest first <ArrowDown size={14}/></span></div>{rows.length?<CatchList catches={rows}/>:<div className="empty-inline"><div className="empty-icon"><Fish/></div><div><h3>No catches on this day</h3><p>Try another day or clear the selection.</p></div></div>}<CatchPageStatus loaded={q.catches.length} total={q.total} hasMore={q.hasMore} hasError={q.hasMoreError} isFetching={q.isFetchingMore} onLoadMore={q.loadMore} onRetry={q.retryMore}/></div>)}
+     </section>}
+     {view==="list"&&(q.first.isLoading||people.isLoading?<LoadingRows/>:q.first.isError?<ErrorState retry={()=>q.first.refetch()}/>:<div className="history-card"><div className="history-count"><span>{selectedDate?`${selectedDate} · `:""}{q.totalFish} fish · {q.total} matching {q.total===1?"catch log":"catch logs"} · {q.catches.length} loaded</span><span>{selectedDate&&<button type="button" className="history-clear-date" onClick={()=>setSelectedDate("")} data-testid="button-clear-history-date">Clear date</button>}Newest first <ArrowDown size={14}/></span></div>{rows.length?<CatchList catches={rows}/>:<div className="empty-inline"><div className="empty-icon"><Fish/></div><div><h3>{selectedDate?"No catches on this day":"No matching catches"}</h3><p>{selectedDate?"Choose another day or clear the date to return to the full log.":"Try a different species, angler, spot, or search."}</p></div></div>}<CatchPageStatus loaded={q.catches.length} total={q.total} hasMore={q.hasMore} hasError={q.hasMoreError} isFetching={q.isFetchingMore} onLoadMore={q.loadMore} onRetry={q.retryMore}/></div>)}
   </Shell>;
 }
 
@@ -401,6 +429,11 @@ function StatsPage() {
   const [angler,setAngler]=useState("");
   const [spotId,setSpotId]=useState("");
   const [speciesId,setSpeciesId]=useState("");
+  const [timeMode,setTimeMode]=useState<"any"|"preset"|"custom">("any");
+  const [preset,setPreset]=useState<"dawn"|"morning"|"midday"|"afternoon"|"night">("dawn");
+  const [startTime,setStartTime]=useState("04:00");
+  const [endTime,setEndTime]=useState("07:00");
+  const timeZone=useUserTimeZone();
   const group=useGetCurrentGroup();
   const savedLocations=useListSavedLocations();
   const species=useListSpecies({query:{queryKey:getListSpeciesQueryKey()}});
@@ -411,10 +444,14 @@ function StatsPage() {
   const selectedSpotName=savedLocations.data?.find(location=>location.id===selectedSpotId)?.name;
   const selectedSpeciesName=species.data?.find(item=>item.id===selectedSpeciesId)?.name;
   const filterLabel=[selectedAnglerName,selectedSpeciesName,selectedSpotName].filter(Boolean).join(" · ");
-  const summaryParams={...(selectedAngler?{anglerUserId:selectedAngler}:{}),...(selectedSpotId?{savedLocationId:selectedSpotId}:{}),...(selectedSpeciesId?{speciesId:selectedSpeciesId}:{})};
-  const q=useGetSummary(Object.keys(summaryParams).length?summaryParams:undefined);
-  if(q.isLoading)return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/><LoadingRows/></Shell>;
-  if(q.isError)return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/><ErrorState retry={()=>q.refetch()}/></Shell>;
+  const customValid=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(startTime)&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endTime)&&startTime!==endTime;
+  const timeFilterReady=timeMode!=="custom"||customValid;
+  const timeParams:Pick<GetSummaryParams,"timeOfDay"|"startTime"|"endTime">=timeMode==="preset"?{timeOfDay:preset}:timeMode==="custom"&&customValid?{startTime,endTime}:{};
+  const summaryParams={timeZone,...(selectedAngler?{anglerUserId:selectedAngler}:{}),...(selectedSpotId?{savedLocationId:selectedSpotId}:{}),...(selectedSpeciesId?{speciesId:selectedSpeciesId}:{}),...timeParams};
+  const q=useGetSummary(summaryParams,{query:{queryKey:[...getGetSummaryQueryKey(summaryParams),group.data?.id??"no-group",timeMode,startTime,endTime],enabled:timeFilterReady&&!!group.data?.id}});
+  if(group.isLoading||(timeFilterReady&&q.isLoading))return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/><LoadingRows/></Shell>;
+  if(group.isError||!group.data)return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/><ErrorState retry={()=>group.refetch()}/></Shell>;
+  if(timeFilterReady&&q.isError)return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/><ErrorState retry={()=>q.refetch()}/></Shell>;
   const s=q.data;const biggest=s?.heaviestCatch,longest=s?.longestCatch;
   return <Shell title="Catch history"><PageHeader kicker="THE SEASON IN NUMBERS" title="Catch stats" description="Trends and standout catches from your crew."/><HistorySectionTabs active="stats"/>
     <div className="stats-filters">
@@ -423,12 +460,19 @@ function StatsPage() {
         <label className="field"><span>Fish species</span><select value={selectedSpeciesId} onChange={e=>setSpeciesId(e.target.value)} data-testid="select-stats-species"><option value="">All species</option>{species.data?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       </div>
       <label className="field stats-saved-spot-filter"><span>Saved spot</span><select value={selectedSpotId} onChange={e=>setSpotId(e.target.value)} data-testid="select-stats-spot"><option value="">All catches</option>{savedLocations.data?.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+      <div className="stats-time-filter">
+        <label className="field"><span>Time of day</span><select value={timeMode} onChange={e=>setTimeMode(e.target.value as typeof timeMode)} data-testid="select-stats-time-mode"><option value="any">Any time</option><option value="preset">Preset window</option><option value="custom">Custom local time</option></select></label>
+        {timeMode==="preset"?<label className="field"><span>Fishing window</span><select value={preset} onChange={e=>setPreset(e.target.value as typeof preset)} data-testid="select-stats-time-preset"><option value="dawn">Dawn · 04:00–07:00</option><option value="morning">Morning · 07:00–11:00</option><option value="midday">Midday · 11:00–15:00</option><option value="afternoon">Afternoon · 15:00–19:00</option><option value="night">Night · 19:00–04:00</option></select></label>:timeMode==="custom"?<div className="stats-custom-times"><label className="field"><span>From</span><input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} data-testid="input-stats-start-time"/></label><label className="field"><span>Until</span><input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} data-testid="input-stats-end-time"/></label>{!customValid&&<p className="field-error" role="alert" data-testid="text-stats-time-error">Choose two different valid local times.</p>}</div>:null}
+        <p className="stats-time-zone">Times use your saved zone: {timeZone.replaceAll("_"," ")}. Custom ranges may cross midnight.</p>
+      </div>
     </div>
-    <section className="stats-hero"><div><div className="kicker">{filterLabel?filterLabel.toUpperCase():"ALL TOGETHER, SO FAR"}</div><strong>{s?.totalCatches??0}</strong><span>fish in the logbook</span></div><div className="stats-hero-side"><div><Users/><strong>{s?.anglerCount??0}</strong><span>anglers</span></div><div><Fish/><strong>{s?.speciesCount??0}</strong><span>species</span></div></div></section>
-    <CatchTimeline anglerUserId={selectedAngler||undefined} savedLocationId={selectedSpotId||undefined} speciesId={selectedSpeciesId||undefined} speciesName={selectedSpeciesName}/>
-    <div className="stats-cards"><article className="metric-card"><div className="metric-icon"><Weight/></div><div className="kicker">AVERAGE WEIGHT</div><strong>{s?.measuredWeightAverageLb!=null?`${s.measuredWeightAverageLb.toFixed(1)} lb`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-ochre"><Ruler/></div><div className="kicker">AVERAGE LENGTH</div><strong>{s?.measuredLengthAverageIn!=null?`${s.measuredLengthAverageIn.toFixed(1)} in`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-rust"><Anchor/></div><div className="kicker">{selectedAngler?"ANGLER’S FISH":"YOUR FISH"}</div><strong>{s?.personalCatchCount??0}</strong><span>{selectedAngler?selectedAnglerName:"logged by you"}</span></article></div>
-    <div className="record-grid"><RecordCard label="HEAVIEST CATCH" data={biggest} icon={<Weight/>}/><RecordCard label="LONGEST CATCH" data={longest} icon={<Ruler/>}/></div>
-     <section className="species-section"><div className="panel-head"><div><div className="kicker">SPECIES IN THE LOG</div><h2>What’s been biting</h2></div></div><SpeciesBreakdown totals={s?.speciesTotals??[]}/></section>
+    {!timeFilterReady?<div className="notice notice-info" role="status" data-testid="text-stats-time-filter-required">Enter two different valid times to view stats for that custom range.</div>:<>
+      <section className="stats-hero"><div><div className="kicker">{[filterLabel,timeMode==="preset"?`${preset} window`:timeMode==="custom"?`${startTime}–${endTime}`:""].filter(Boolean).join(" · ").toUpperCase()||"ALL TOGETHER, SO FAR"}</div><strong>{s?.totalCatches??0}</strong><span>fish in the logbook</span></div><div className="stats-hero-side"><div><Users/><strong>{s?.anglerCount??0}</strong><span>anglers</span></div><div><Fish/><strong>{s?.speciesCount??0}</strong><span>species</span></div></div></section>
+      <CatchTimeline groupId={group.data.id} anglerUserId={selectedAngler||undefined} savedLocationId={selectedSpotId||undefined} speciesId={selectedSpeciesId||undefined} speciesName={selectedSpeciesName} timeOfDay={timeParams.timeOfDay} startTime={timeParams.startTime} endTime={timeParams.endTime} timeZone={timeZone}/>
+      <div className="stats-cards"><article className="metric-card"><div className="metric-icon"><Weight/></div><div className="kicker">AVERAGE WEIGHT</div><strong>{s?.measuredWeightAverageLb!=null?`${s.measuredWeightAverageLb.toFixed(1)} lb`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-ochre"><Ruler/></div><div className="kicker">AVERAGE LENGTH</div><strong>{s?.measuredLengthAverageIn!=null?`${s.measuredLengthAverageIn.toFixed(1)} in`:"—"}</strong><span>of measured catches</span></article><article className="metric-card"><div className="metric-icon metric-rust"><Anchor/></div><div className="kicker">{selectedAngler?"ANGLER’S FISH":"YOUR FISH"}</div><strong>{s?.personalCatchCount??0}</strong><span>{selectedAngler?selectedAnglerName:"logged by you"}</span></article></div>
+      <div className="record-grid"><RecordCard label="HEAVIEST CATCH" data={biggest} icon={<Weight/>}/><RecordCard label="LONGEST CATCH" data={longest} icon={<Ruler/>}/></div>
+      <section className="species-section"><div className="panel-head"><div><div className="kicker">SPECIES IN THE LOG</div><h2>What’s been biting</h2></div></div><SpeciesBreakdown totals={s?.speciesTotals??[]}/></section>
+    </>}
   </Shell>;
 }
 function RecordCard({label,data,icon}:{label:string;data?:CatchRecord|null;icon:ReactNode}) {const timeZone=useUserTimeZone();return <div className="record-card"><div className="record-head"><span>{label}</span>{icon}</div>{data?<><strong>{data.speciesName}</strong><div className="record-value">{label.includes("HEAVIEST")?valueOrDash(data.weightLb,"lb"):valueOrDash(data.lengthIn,"in")}</div><span>{data.anglerName} · {accountDate(data.caughtAt,timeZone)}</span></>:<div className="record-empty">Your next record is out there.</div>}</div>;}

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useGetCatchTimeline, type GetCatchTimelineParams } from "@workspace/api-client-react";
+import { getGetCatchTimelineQueryKey, useGetCatchTimeline, type GetCatchTimelineParams } from "@workspace/api-client-react";
 import { useUserTimeZone } from "./UserTimeZone";
 
 function bucketLabel(date: string, interval: string, full = false) {
@@ -11,11 +11,13 @@ function bucketLabel(date: string, interval: string, full = false) {
   }).format(new Date(`${date}T12:00:00Z`));
 }
 
-export function CatchTimeline({ anglerUserId, savedLocationId, speciesId, speciesName }: { anglerUserId?: string; savedLocationId?: string; speciesId?: string; speciesName?: string }) {
+export function CatchTimeline({ groupId, anglerUserId, savedLocationId, speciesId, speciesName, timeOfDay, startTime, endTime, timeZone: selectedTimeZone }: { groupId: string; anglerUserId?: string; savedLocationId?: string; speciesId?: string; speciesName?: string; timeOfDay?: GetCatchTimelineParams["timeOfDay"]; startTime?: string; endTime?: string; timeZone?: string }) {
   const [period, setPeriod] = useState<NonNullable<GetCatchTimelineParams["period"]>>("all");
-  const timeZone = useUserTimeZone();
+  const userTimeZone = useUserTimeZone();
+  const timeZone = selectedTimeZone ?? userTimeZone;
   const id = useId();
-  const timeline = useGetCatchTimeline({ period, timeZone, ...(anglerUserId ? { anglerUserId } : {}), ...(savedLocationId ? { savedLocationId } : {}), ...(speciesId ? { speciesId } : {}) });
+  const timelineParams: GetCatchTimelineParams = { period, timeZone, ...(anglerUserId ? { anglerUserId } : {}), ...(savedLocationId ? { savedLocationId } : {}), ...(speciesId ? { speciesId } : {}), ...(timeOfDay ? { timeOfDay } : {}), ...(startTime && endTime ? { startTime, endTime } : {}) };
+  const timeline = useGetCatchTimeline(timelineParams, { query: { queryKey: [...getGetCatchTimelineQueryKey(timelineParams), groupId], enabled: !!groupId } });
   const data = timeline.data;
   const total = data?.points.reduce((sum, point) => sum + point.count, 0) ?? 0;
   const interval = data?.interval ?? "day";
@@ -39,7 +41,7 @@ export function CatchTimeline({ anglerUserId, savedLocationId, speciesId, specie
             </AreaChart>
           </ResponsiveContainer>
         </div>}
-      <p className="timeline-caption">Empty {interval === "day" ? "days" : `${interval}s`} count as zero. {interval === "week" ? "Weeks start on Monday. " : ""}The first and last intervals may be partial. This period applies to the timeline; summary cards remain all-time for the selected angler, species, and spot.</p>
+      <p className="timeline-caption">Empty {interval === "day" ? "days" : `${interval}s`} count as zero. {interval === "week" ? "Weeks start on Monday. " : ""}The first and last intervals may be partial. The period selector changes only the chart’s date span; the selected time-of-day, angler, species, and spot filters apply to both summary stats and this chart.</p>
       <details className="timeline-data"><summary>View timeline data</summary><div><table><caption>Fish counts in {timeZone}</caption><thead><tr><th scope="col">Period starting</th><th scope="col">Fish</th></tr></thead><tbody>{data.points.map(point => <tr key={point.date}><th scope="row">{label(point.date)}</th><td>{point.count}</td></tr>)}</tbody></table></div></details>
     </>}
   </section>;

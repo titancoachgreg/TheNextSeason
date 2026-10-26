@@ -822,6 +822,12 @@ from?: string;
  */
 to?: string;
 /**
+ * Local calendar date in the current user's saved time zone; mutually exclusive with from and to.
+ * @maxLength 10
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+onDate?: string;
+/**
  * @minimum 1
  * @maximum 200
  */
@@ -840,8 +846,50 @@ savedLocationId?: string;
  * @maxLength 64
  */
 timeZone?: string;
+/**
+ * Case-insensitive substring search across species, angler, notes, and saved spot names.
+ * @maxLength 200
+ */
+search?: string;
+/**
+ * Inclusive local calendar date. Supply with toDate to return daily buckets for a custom date range.
+ * @maxLength 10
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+fromDate?: string;
+/**
+ * Inclusive local calendar date. Supply with fromDate to return daily buckets for a custom date range.
+ * @maxLength 10
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+toDate?: string;
+/**
+ * Local-time preset; mutually exclusive with startTime and endTime.
+ */
+timeOfDay?: GetCatchTimelineTimeOfDay;
+/**
+ * Inclusive local-time lower bound for a custom time-of-day range; supply with endTime.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+startTime?: string;
+/**
+ * Exclusive local-time upper bound for a custom time-of-day range; supply with startTime. A range may cross midnight.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+endTime?: string;
 period?: GetCatchTimelinePeriod;
 };
+
+export type GetCatchTimelineTimeOfDay = typeof GetCatchTimelineTimeOfDay[keyof typeof GetCatchTimelineTimeOfDay];
+
+
+export const GetCatchTimelineTimeOfDay = {
+  dawn: 'dawn',
+  morning: 'morning',
+  midday: 'midday',
+  afternoon: 'afternoon',
+  night: 'night',
+} as const;
 
 export type GetCatchTimelinePeriod = typeof GetCatchTimelinePeriod[keyof typeof GetCatchTimelinePeriod];
 
@@ -857,5 +905,34 @@ export type GetSummaryParams = {
 anglerUserId?: string;
 speciesId?: string;
 savedLocationId?: string;
+/**
+ * @maxLength 64
+ */
+timeZone?: string;
+/**
+ * Local-time preset; mutually exclusive with startTime and endTime.
+ */
+timeOfDay?: GetSummaryTimeOfDay;
+/**
+ * Inclusive local-time lower bound for a custom time-of-day range; supply with endTime.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+startTime?: string;
+/**
+ * Exclusive local-time upper bound for a custom time-of-day range; supply with startTime. A range may cross midnight.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+endTime?: string;
 };
+
+export type GetSummaryTimeOfDay = typeof GetSummaryTimeOfDay[keyof typeof GetSummaryTimeOfDay];
+
+
+export const GetSummaryTimeOfDay = {
+  dawn: 'dawn',
+  morning: 'morning',
+  midday: 'midday',
+  afternoon: 'afternoon',
+  night: 'night',
+} as const;
 

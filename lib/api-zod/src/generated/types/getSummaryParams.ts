@@ -5,9 +5,28 @@
  * Private fishing logbook API for Smith Mountain Lake groups
  * OpenAPI spec version: 0.1.0
  */
+import type { GetSummaryTimeOfDay } from './getSummaryTimeOfDay';
 
 export type GetSummaryParams = {
 anglerUserId?: string;
 speciesId?: string;
 savedLocationId?: string;
+/**
+ * @maxLength 64
+ */
+timeZone?: string;
+/**
+ * Local-time preset; mutually exclusive with startTime and endTime.
+ */
+timeOfDay?: GetSummaryTimeOfDay;
+/**
+ * Inclusive local-time lower bound for a custom time-of-day range; supply with endTime.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+startTime?: string;
+/**
+ * Exclusive local-time upper bound for a custom time-of-day range; supply with startTime. A range may cross midnight.
+ * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
+ */
+endTime?: string;
 };

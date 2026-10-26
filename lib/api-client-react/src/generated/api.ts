@@ -3035,7 +3035,7 @@ export const getGetSummaryQueryKey = (params?: GetSummaryParams,) => {
     }
 
 
-export const getGetSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -3054,10 +3054,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getSummary>>>
-export type GetSummaryQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+export type GetSummaryQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
 
 
-export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(
  params: undefined |  GetSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSummary>>,
@@ -3067,7 +3067,7 @@ export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(
  params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSummary>>,
@@ -3077,7 +3077,7 @@ export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(
  params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -3085,7 +3085,7 @@ export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TE
  * @summary Get selected group and angler statistics
  */
 
-export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>>(
  params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

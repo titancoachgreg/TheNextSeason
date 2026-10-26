@@ -426,6 +426,10 @@ export const ListSpeciesResponse = zod.array(ListSpeciesResponseItem)
  */
 export const listCatchesQuerySearchMax = 200;
 
+export const listCatchesQueryOnDateMax = 10;
+
+
+export const listCatchesQueryOnDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listCatchesQueryLimitDefault = 100;
 export const listCatchesQueryLimitMax = 200;
 
@@ -441,6 +445,7 @@ export const ListCatchesQueryParams = zod.object({
   "savedLocationId": zod.coerce.string().uuid().optional(),
   "from": zod.date().optional().describe('Inclusive lower RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.'),
   "to": zod.date().optional().describe('Inclusive upper RFC 3339 date-time bound with an explicit timezone; applies to returned catches and both totals.'),
+  "onDate": zod.coerce.string().max(listCatchesQueryOnDateMax).regex(listCatchesQueryOnDateRegExp).optional().describe('Local calendar date in the current user\'s saved time zone; mutually exclusive with from and to.'),
   "limit": zod.coerce.number().int().min(1).max(listCatchesQueryLimitMax).default(listCatchesQueryLimitDefault),
   "offset": zod.coerce.number().int().min(listCatchesQueryOffsetMin).default(listCatchesQueryOffsetDefault)
 })
@@ -771,6 +776,18 @@ export const UpdateMyTimeZoneResponse = zod.void()
  */
 export const getCatchTimelineQueryTimeZoneMax = 64;
 
+export const getCatchTimelineQuerySearchMax = 200;
+
+export const getCatchTimelineQueryFromDateMax = 10;
+
+
+export const getCatchTimelineQueryFromDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getCatchTimelineQueryToDateMax = 10;
+
+
+export const getCatchTimelineQueryToDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getCatchTimelineQueryStartTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+export const getCatchTimelineQueryEndTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
 export const getCatchTimelineQueryPeriodDefault = `all`;
 
 export const GetCatchTimelineQueryParams = zod.object({
@@ -778,6 +795,12 @@ export const GetCatchTimelineQueryParams = zod.object({
   "speciesId": zod.coerce.string().uuid().optional(),
   "savedLocationId": zod.coerce.string().uuid().optional(),
   "timeZone": zod.coerce.string().max(getCatchTimelineQueryTimeZoneMax).optional(),
+  "search": zod.coerce.string().max(getCatchTimelineQuerySearchMax).optional().describe('Case-insensitive substring search across species, angler, notes, and saved spot names.'),
+  "fromDate": zod.coerce.string().max(getCatchTimelineQueryFromDateMax).regex(getCatchTimelineQueryFromDateRegExp).optional().describe('Inclusive local calendar date. Supply with toDate to return daily buckets for a custom date range.'),
+  "toDate": zod.coerce.string().max(getCatchTimelineQueryToDateMax).regex(getCatchTimelineQueryToDateRegExp).optional().describe('Inclusive local calendar date. Supply with fromDate to return daily buckets for a custom date range.'),
+  "timeOfDay": zod.enum(['dawn', 'morning', 'midday', 'afternoon', 'night']).optional().describe('Local-time preset; mutually exclusive with startTime and endTime.'),
+  "startTime": zod.coerce.string().regex(getCatchTimelineQueryStartTimeRegExp).optional().describe('Inclusive local-time lower bound for a custom time-of-day range; supply with endTime.'),
+  "endTime": zod.coerce.string().regex(getCatchTimelineQueryEndTimeRegExp).optional().describe('Exclusive local-time upper bound for a custom time-of-day range; supply with startTime. A range may cross midnight.'),
   "period": zod.enum(['30d', '90d', '365d', 'all']).default(getCatchTimelineQueryPeriodDefault)
 })
 
@@ -804,10 +827,20 @@ export const GetCatchTimelineResponse = zod.object({
 /**
  * @summary Get selected group and angler statistics
  */
+export const getSummaryQueryTimeZoneMax = 64;
+
+export const getSummaryQueryStartTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+export const getSummaryQueryEndTimeRegExp = new RegExp('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+
+
 export const GetSummaryQueryParams = zod.object({
   "anglerUserId": zod.coerce.string().optional(),
   "speciesId": zod.coerce.string().uuid().optional(),
-  "savedLocationId": zod.coerce.string().uuid().optional()
+  "savedLocationId": zod.coerce.string().uuid().optional(),
+  "timeZone": zod.coerce.string().max(getSummaryQueryTimeZoneMax).optional(),
+  "timeOfDay": zod.enum(['dawn', 'morning', 'midday', 'afternoon', 'night']).optional().describe('Local-time preset; mutually exclusive with startTime and endTime.'),
+  "startTime": zod.coerce.string().regex(getSummaryQueryStartTimeRegExp).optional().describe('Inclusive local-time lower bound for a custom time-of-day range; supply with endTime.'),
+  "endTime": zod.coerce.string().regex(getSummaryQueryEndTimeRegExp).optional().describe('Exclusive local-time upper bound for a custom time-of-day range; supply with startTime. A range may cross midnight.')
 })
 
 export const getSummaryResponseHeaviestCatchOneQuantityMax = 1000;

@@ -568,6 +568,13 @@ paths:
             type: string
             format: date-time
         - in: query
+          name: onDate
+          description: Local calendar date in the current user's saved time zone; mutually exclusive with from and to.
+          schema:
+            type: string
+            maxLength: 10
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+        - in: query
           name: limit
           schema:
             type: integer
@@ -758,6 +765,30 @@ paths:
           name: timeZone
           schema: { type: string, maxLength: 64 }
         - in: query
+          name: search
+          description: Case-insensitive substring search across species, angler, notes, and saved spot names.
+          schema: { type: string, maxLength: 200 }
+        - in: query
+          name: fromDate
+          description: Inclusive local calendar date. Supply with toDate to return daily buckets for a custom date range.
+          schema: { type: string, maxLength: 10, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - in: query
+          name: toDate
+          description: Inclusive local calendar date. Supply with fromDate to return daily buckets for a custom date range.
+          schema: { type: string, maxLength: 10, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - in: query
+          name: timeOfDay
+          description: Local-time preset; mutually exclusive with startTime and endTime.
+          schema: { type: string, enum: [dawn, morning, midday, afternoon, night] }
+        - in: query
+          name: startTime
+          description: Inclusive local-time lower bound for a custom time-of-day range; supply with endTime.
+          schema: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$' }
+        - in: query
+          name: endTime
+          description: Exclusive local-time upper bound for a custom time-of-day range; supply with startTime. A range may cross midnight.
+          schema: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$' }
+        - in: query
           name: period
           schema: { type: string, enum: [30d, 90d, 365d, all], default: all }
       responses:
@@ -795,6 +826,21 @@ paths:
           schema:
             type: string
             format: uuid
+        - in: query
+          name: timeZone
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: timeOfDay
+          description: Local-time preset; mutually exclusive with startTime and endTime.
+          schema: { type: string, enum: [dawn, morning, midday, afternoon, night] }
+        - in: query
+          name: startTime
+          description: Inclusive local-time lower bound for a custom time-of-day range; supply with endTime.
+          schema: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$' }
+        - in: query
+          name: endTime
+          description: Exclusive local-time upper bound for a custom time-of-day range; supply with startTime. A range may cross midnight.
+          schema: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$' }
       responses:
         "200":
           description: Catch totals and personal bests
@@ -804,6 +850,8 @@ paths:
                 $ref: "#/components/schemas/Summary"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
   /locations:

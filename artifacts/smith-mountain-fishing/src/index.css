@@ -563,6 +563,62 @@ h1,h2,h3,.brand { font-family: 'Outfit', sans-serif; }
 .skeleton-list { display:grid; padding:5px 0; }.skeleton-row { display:flex; align-items:center; gap:12px; height:63px; border-bottom:1px solid #e8ebe3; }.skeleton-row i,.skeleton-row span,.skeleton-row b,.detail-skeleton i { display:block; border-radius:6px; background:linear-gradient(100deg,#e6e9e1 20%,#f2f1e9 45%,#e6e9e1 70%); background-size:200% 100%; animation:skeleton 1.4s ease infinite; }.skeleton-row i { width:36px;height:36px;border-radius:50%; }.skeleton-row span { width:34%;height:10px; }.skeleton-row span:nth-of-type(2) { width:18%; }.skeleton-row b { width:18px;height:16px;margin-left:auto; }
 @keyframes skeleton { to { opacity:.48; } }
 .spin { animation:spin 1.2s linear infinite; } @keyframes spin { to { transform:rotate(360deg); } }
+.history-view-switch { display:flex;gap:5px;width:max-content;padding:4px;margin:-2px 0 14px;background:#e8e9df;border:1px solid #d5ddd3;border-radius:9px; }
+.history-view-switch button { min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:#667d77;font-size:11px;font-weight:700;cursor:pointer; }
+.history-view-switch button.active { background:#fffdf7;color:#176b70;box-shadow:0 1px 4px #17343e12; }
+.history-view-switch button:focus-visible,.calendar-nav button:focus-visible,.calendar-day:focus-visible { outline:2px solid #176b70;outline-offset:2px; }
+.catch-calendar { padding:21px;background:var(--paper);border:1px solid #d7dfd7;border-radius:12px;margin-bottom:17px; }
+.calendar-heading { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px; }
+.calendar-heading h2 { margin:0 0 4px;font-size:24px;letter-spacing:-.6px; }
+.calendar-heading p { margin:0;color:#718481;font-size:11px; }
+.calendar-nav { display:flex;gap:7px; }
+.calendar-nav button { width:39px;height:39px;display:grid;place-items:center;border:1px solid #c8d4ca;border-radius:8px;background:#f8f7ee;color:#176b70;cursor:pointer; }
+.calendar-nav button:hover { background:#e8f0e9; }
+.calendar-grid { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px; }
+.calendar-weekday { padding:7px 3px;text-align:center;color:#738681;text-transform:uppercase;font-size:9px;font-weight:800;letter-spacing:.6px; }
+.calendar-cell { min-width:0;min-height:72px;border:1px solid #e1e6dd;border-radius:8px;background:#fbfaf3; }
+.calendar-cell-empty { border-color:transparent;background:transparent; }
+.calendar-day { width:100%;height:100%;min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:5px 2px;border:0;border-radius:7px;background:transparent;color:#29494e;cursor:pointer; }
+.calendar-day:hover { background:#edf2e9; }
+.calendar-day>span { font-size:13px;font-weight:700; }
+.calendar-day small { max-width:100%;padding:3px 6px;border-radius:10px;background:#e0eee6;color:#176b70;font-size:9px;font-weight:800;white-space:nowrap; }
+.calendar-day.has-catches { background:#f0f4e9; }
+.calendar-day.selected { outline:2px solid #176b70;outline-offset:-2px;background:#e1eee6; }
+.calendar-legend { display:flex;justify-content:space-between;gap:10px;margin-top:12px;color:#778782;font-size:10px; }
+.calendar-legend span:first-child { display:flex;align-items:center;gap:7px; }
+.calendar-legend i { width:9px;height:9px;border-radius:50%;background:#176b70; }
+.calendar-loading { min-height:120px;display:grid;place-content:center;text-align:center;color:#657d78;font-size:12px; }
+.calendar-loading .account-link { margin:5px 0 0; }
+.calendar-selected-day { display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:15px;padding:12px 14px;border-radius:8px;background:#e9eee4;color:#345258;font-size:12px; }
+.calendar-selected-day strong { color:#176b70; }
+.calendar-selected-day button { margin-left:auto;border:0;background:none;color:#176b70;font-size:11px;font-weight:700;text-decoration:underline;cursor:pointer; }
+.calendar-day-catches { margin-top:12px; }
+.history-clear-date { margin-right:9px;padding:0;border:0;background:none;color:#176b70;font-size:10px;font-weight:700;text-decoration:underline;cursor:pointer; }
+.stats-filters { flex-wrap:wrap; }
+.stats-time-filter { min-width:280px;flex:1 1 100%;display:grid;grid-template-columns:minmax(150px,.7fr) minmax(230px,1fr);gap:10px 14px;padding-top:13px;border-top:1px solid #e3e8df; }
+.stats-time-filter>.field { margin:0; }
+.stats-time-filter>p { grid-column:1/-1;margin:-3px 0 0;color:#748680;font-size:10px; }
+.stats-custom-times { display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start; }
+.stats-custom-times .field { margin:0; }
+.stats-custom-times .field-error { grid-column:1/-1;margin:0; }
+@media(max-width:600px) {
+  .history-view-switch { width:100%; }
+  .history-view-switch button { flex:1; }
+  .catch-calendar { padding:13px 10px; }
+  .calendar-heading h2 { font-size:20px; }
+  .calendar-grid { gap:3px; }
+  .calendar-cell { min-height:58px; }
+  .calendar-day { min-height:56px;gap:3px; }
+  .calendar-day>span { font-size:12px; }
+  .calendar-day small { padding:2px 4px;font-size:8px; }
+  .calendar-weekday { font-size:8px;padding:5px 1px; }
+  .calendar-legend { font-size:9px; }
+  .calendar-selected-day { gap:7px;padding:10px;font-size:11px; }
+  .calendar-selected-day button { margin-left:0; }
+  .stats-time-filter { min-width:0;grid-template-columns:1fr; }
+  .stats-time-filter>p { grid-column:auto; }
+  .stats-custom-times { gap:8px; }
+}
 .filter-bar,.history-toolbar { display:flex; align-items:center; gap:10px; background:#e9e8dc; border-radius:9px; padding:10px 12px; margin-bottom:16px; }
 .filter-label { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; margin-right:auto; }.filter-label svg { color:#176b70; }.filter-count { font-size:11px; color:#718481; margin:0 5px; }
 .select-wrap { height:39px; min-width:140px; display:flex; align-items:center; gap:5px; position:relative; padding:0 10px; border:1px solid #c4d0c8; border-radius:7px; background:#fffdf7; color:#29494e; }
