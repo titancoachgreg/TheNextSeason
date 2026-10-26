@@ -538,6 +538,16 @@ function LoginPage({signup=false}:{signup?:boolean}) {
   </div>;
 }
 function ClerkCacheInvalidator() {const {addListener}=useClerk();const cache=useQueryClient();const prev=useMemo(()=>({id:undefined as string|null|undefined}),[]);useEffect(()=>addListener(({user})=>{const id=user?.id??null;if(prev.id!==undefined&&prev.id!==id)cache.clear();prev.id=id}),[addListener,cache,prev]);return null;}
+function ActiveGroupTabSync() {
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === activeGroupKey) window.location.reload();
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+  return null;
+}
 function AppRoutes() {
   return <RoutedErrorBoundary><Switch>
     <Route path="/sign-in/*?" component={()=> <LoginPage/>}/><Route path="/sign-up/*?" component={()=> <LoginPage signup/>}/>
@@ -564,6 +574,6 @@ function ProviderRoutes() {
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={appearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{signIn:{start:{title:"Welcome back to your season",subtitle:"Sign in to your crew’s fishing logbook"}},signUp:{start:{title:"Start your next season",subtitle:"Bring your fishing crew together"}}}} routerPush={routerPush} routerReplace={routerReplace}><ClerkCacheInvalidator/><UserTimeZoneProvider><AppRoutes/></UserTimeZoneProvider></ClerkProvider>;
 }
 function App() {
-  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><ProviderRoutes/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><ActiveGroupTabSync/><ProviderRoutes/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider>;
 }
 export default App;
